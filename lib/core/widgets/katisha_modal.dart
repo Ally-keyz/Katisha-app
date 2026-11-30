@@ -27,7 +27,7 @@ Future<T?> showKatishaModal<T>({
   bool barrierDismissible = true,
   Color? barrierColor,
   String? barrierLabel,
-  Duration transitionDuration = const Duration(milliseconds: 340),
+  Duration transitionDuration = const Duration(milliseconds: 180),
 }) {
   return showGeneralDialog<T>(
     context: context,
@@ -44,7 +44,9 @@ Future<T?> showKatishaModal<T>({
       // bottom sheet ever opened.
       return AnimatedBuilder(
         animation: animation,
-        child: child,
+        // Isolate the sheet so opacity/translation frames never repaint the
+        // picker list underneath it.
+        child: RepaintBoundary(child: child),
         builder: (context, child) {
           final t = Curves.easeOutCubic.transform(animation.value);
           return Opacity(
@@ -251,7 +253,7 @@ class KatishaModalAction extends StatelessWidget {
             : ClothTextureStyle.felt,
         height: 48,
         side: isSecondary
-            ? const BorderSide(color: AppColors.border)
+            ? BorderSide(color: AppColors.border)
             : BorderSide.none,
         child: busy
             ? SizedBox(

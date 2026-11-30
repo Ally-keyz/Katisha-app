@@ -115,10 +115,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       backgroundColor: AppColors.white,
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: const SystemUiOverlayStyle(
-          statusBarColor: AppColors.white,
+          statusBarColor: AppColors.background,
           statusBarIconBrightness: Brightness.dark,
           statusBarBrightness: Brightness.light,
-          systemNavigationBarColor: AppColors.white,
+          systemNavigationBarColor: AppColors.background,
           systemNavigationBarIconBrightness: Brightness.dark,
         ),
         child: SafeArea(
@@ -276,7 +276,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 width: 44,
                 height: 44,
               ),
-              icon: const Icon(
+              icon: Icon(
                 Icons.arrow_back_rounded,
                 size: 22,
                 color: AppColors.textSub,

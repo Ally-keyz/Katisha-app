@@ -86,6 +86,35 @@ class PaymentOptions {
   /// RWF value of one unit of each currency.
   final Map<String, double> rwfPerUnit;
 
+  /// Offline fallback used when the server omits a currency. Mirrors the
+  /// corrected table in the API `ExchangeRateService` (real-world rates), so a
+  /// missing entry never silently converts 1:1 and shows a wrong amount.
+  static const Map<String, double> _fallbackRwfPerUnit = {
+    'RWF': 1,
+    'USD': 1479.54,
+    'KES': 11.36,
+    'UGX': 0.3511,
+    'TZS': 0.5511,
+    'ZMW': 70.79,
+    'XAF': 2.4669,
+    'XOF': 2.4669,
+    'CDF': 0.6396,
+    'GHS': 125.19,
+    'NGN': 1.088,
+    'MWK': 0.8514,
+    'MZN': 23.247,
+    'SLE': 64.42,
+    'LRD': 9.018,
+    'GMD': 19.78,
+    'ETB': 9.145,
+    'LSL': 85.19,
+    'BIF': 0.4927,
+    'MGA': 0.3213,
+    'ZAR': 85.19,
+    'EUR': 1618.2,
+    'GBP': 1938.0,
+  };
+
   const PaymentOptions({
     required this.detectedCountry,
     required this.countries,
@@ -133,7 +162,9 @@ class PaymentOptions {
   /// RWF value of one unit of [currency].
   double rateFor(String? currency) {
     if (currency == null || currency.isEmpty) return 1;
-    return rwfPerUnit[currency.toUpperCase()] ?? 1;
+    final code = currency.toUpperCase();
+    if (code == 'RWF') return 1;
+    return rwfPerUnit[code] ?? _fallbackRwfPerUnit[code] ?? 1;
   }
 
   /// Converts an RWF amount to [currency] exactly like the server does.

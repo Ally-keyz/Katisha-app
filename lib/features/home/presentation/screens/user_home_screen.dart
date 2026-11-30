@@ -91,19 +91,32 @@ class _UserHomeScreenState extends ConsumerState<UserHomeScreen> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-          ),
+          // Sections pad themselves.
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: AppSpacing.xl),
-              _buildHeroSection(l10n),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                ),
+                child: _buildHeroSection(l10n),
+              ),
               const SizedBox(height: AppSpacing.xxl),
-              _buildSearchCard(l10n),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                ),
+                child: _buildSearchCard(l10n),
+              ),
               const SizedBox(height: AppSpacing.lg),
-              _buildSearchButton(l10n),
-              const SizedBox(height: AppSpacing.xxl),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                ),
+                child: _buildSearchButton(l10n),
+              ),
+              const SizedBox(height: AppSpacing.xl),
             ],
           ),
         ),
@@ -196,7 +209,7 @@ class _UserHomeScreenState extends ConsumerState<UserHomeScreen> {
       child: Container(
         width: 40,
         height: 40,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.primaryLight,
           shape: BoxShape.circle,
         ),
@@ -229,7 +242,7 @@ class _UserHomeScreenState extends ConsumerState<UserHomeScreen> {
         ),
         child: Row(
           children: [
-            const Icon(
+            Icon(
               Icons.calendar_today,
               size: 18,
               color: AppColors.textMuted,

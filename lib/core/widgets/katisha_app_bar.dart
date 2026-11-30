@@ -46,13 +46,12 @@ class KatishaAppBar extends StatelessWidget implements PreferredSizeWidget {
       surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
       shadowColor: Colors.transparent,
-      // White toolbar, so pin dark status/navigation bar icons regardless of
-      // which route (e.g. the dark welcome page) was on screen before.
+      // Keep the white status/navigation bars readable with dark icons.
       systemOverlayStyle: const SystemUiOverlayStyle(
-        statusBarColor: AppColors.white,
+        statusBarColor: AppColors.background,
         statusBarIconBrightness: Brightness.dark,
         statusBarBrightness: Brightness.light,
-        systemNavigationBarColor: AppColors.white,
+        systemNavigationBarColor: AppColors.background,
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       elevation: 0,
@@ -94,7 +93,7 @@ class KatishaAppBar extends StatelessWidget implements PreferredSizeWidget {
             clipBehavior: Clip.none,
             children: [
               IconButton(
-                icon: const Icon(
+                icon: Icon(
                   Icons.notifications_outlined,
                   color: AppColors.text,
                 ),

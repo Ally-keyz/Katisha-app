@@ -22,15 +22,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.white,
-      // This page is white, so the status-bar clock/signal/battery must be dark.
-      // Stated explicitly because the splash page leaves light icons behind and
-      // would otherwise bleed into this route.
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: const SystemUiOverlayStyle(
-          statusBarColor: AppColors.white,
+          statusBarColor: AppColors.background,
           statusBarIconBrightness: Brightness.dark,
           statusBarBrightness: Brightness.light,
-          systemNavigationBarColor: AppColors.white,
+          systemNavigationBarColor: AppColors.background,
           systemNavigationBarIconBrightness: Brightness.dark,
         ),
         child: SafeArea(
@@ -65,7 +62,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     Container(
                       width: 56,
                       height: 56,
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         color: AppColors.primaryLight,
                         shape: BoxShape.circle,
                       ),
@@ -134,7 +131,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     label: Text(l10n.translate('login')),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.primary,
-                      side: const BorderSide(color: AppColors.border),
+                      side: BorderSide(color: AppColors.border),
                       padding: const EdgeInsets.symmetric(
                         vertical: AppSpacing.md,
                       ),
@@ -168,7 +165,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       child: OutlinedButton(
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.all(AppSpacing.md),
-          side: const BorderSide(color: AppColors.border),
+          side: BorderSide(color: AppColors.border),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
           ),

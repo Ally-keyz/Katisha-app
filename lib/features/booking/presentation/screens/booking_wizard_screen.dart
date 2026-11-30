@@ -76,7 +76,7 @@ List<_GroupedRow> _flattenGroupedRows(
 }
 
 /// Duration for the snappy, smooth bottom-sheet enter/exit animation.
-const _sheetAnimDuration = Duration(milliseconds: 160);
+const _sheetAnimDuration = Duration(milliseconds: 180);
 
 /// East-African destination groups mirroring the web BookingWizard's route
 /// catalogue (Kigali origin + cross-border cities). Booking is East Africa
@@ -273,6 +273,8 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
     // spends the route/date/seat steps loading it, so the payment modal opens
     // with the options already in memory instead of showing a spinner.
     unawaited(_loadPaymentOptions());
+    // Highlights are preloaded during splash, so the destination sheet can
+    // open immediately without making the rails below the form load late.
     _autoOpenDestinationPicker();
   }
 
@@ -395,10 +397,33 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
       }
     }
     if (extra['route'] is RouteModel) {
-      _selectedRoute = extra['route'] as RouteModel;
-      _origin = _selectedRoute!.origin;
-      _destination = _selectedRoute!.destination;
-      _searchRoutes();
+      final route = extra['route'] as RouteModel;
+      // A highlighted card already chose origin, destination and agency.
+      // Skip the first two steps entirely and open the date picker on step 2.
+      _selectedRoute = route;
+      _origin = route.origin;
+      _destination = route.destination;
+      _routes = [route];
+      _searchingRoutes = false;
+      _routeError = null;
+      _selectedPickupPoint = route.stops.any(
+        (s) =>
+            s.name.toLowerCase() != _origin!.toLowerCase() &&
+            s.name.toLowerCase() != _destination!.toLowerCase(),
+      )
+          ? 'Bus Station'
+          : null;
+      _agencyWorkingHours = [];
+      _currentStep = 2;
+      _datePicked = false;
+      _selectedTime = null;
+      if (route.agency.id.isNotEmpty) {
+        unawaited(_fetchAgencyWorkingHours(route.agency.id));
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (_currentStep == 2 && !_datePicked) _openDatePickerModal();
+      });
     }
     setState(() {});
   }
@@ -1500,22 +1525,36 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                 parent: BouncingScrollPhysics(),
               ),
               controller: _scrollController,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.lg,
-                vertical: AppSpacing.md,
-              ),
+              // No horizontal padding here: each form section pads itself so
+              // the home rails can run all the way to the screen edges.
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
               child: Form(
                 key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _buildStepContent(),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                      ),
+                      child: _buildStepContent(),
+                    ),
                     const SizedBox(height: AppSpacing.lg),
                     if (_submitError != null) ...[
-                      _buildErrorBanner(_submitError!),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.lg,
+                        ),
+                        child: _buildErrorBanner(_submitError!),
+                      ),
                       const SizedBox(height: AppSpacing.sm),
                     ],
-                    _buildNavigationButtons(),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                      ),
+                      child: _buildNavigationButtons(),
+                    ),
                   ],
                 ),
               ),
@@ -1525,15 +1564,12 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
       ],
     );
 
-    // The booking page is white, so the status-bar icons (clock, battery,
-    // signal) must be dark. No AppBar provides an overlay style here, and a
-    // dark screen elsewhere in the stack can otherwise leave light icons
-    // behind, so set it explicitly.
+    // No AppBar provides an overlay style on this screen, so pin the light one.
     const overlayStyle = SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: Brightness.dark,
       statusBarBrightness: Brightness.light,
-      systemNavigationBarColor: Colors.white,
+      systemNavigationBarColor: AppColors.background,
       systemNavigationBarIconBrightness: Brightness.dark,
     );
 
@@ -1644,7 +1680,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
             value: 'logout',
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.logout_rounded,
                   size: 18,
                   color: AppColors.textSub,
@@ -1661,7 +1697,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
           value: 'language',
           child: Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.language_rounded,
                 size: 18,
                 color: AppColors.textSub,
@@ -1710,7 +1746,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
               ),
             ],
             const SizedBox(width: 2),
-            const Icon(
+            Icon(
               Icons.keyboard_arrow_down_rounded,
               size: 16,
               color: AppColors.textMuted,
@@ -1930,7 +1966,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                 ),
               ),
             ),
-            const Icon(
+            Icon(
               Icons.keyboard_arrow_down,
               size: 20,
               color: AppColors.textMuted,
@@ -1955,10 +1991,15 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
     final baseFiltered = exclude != null
         ? base.where((c) => c != exclude).toList()
         : List<String>.from(base);
+    // Lowercase once, not on every search keystroke.
+    final baseLower = <String, String>{
+      for (final city in baseFiltered) city: city.toLowerCase(),
+    };
     final hasGroups = groups != null;
 
     final result = await showKatishaModal<String>(
       context: context,
+      transitionDuration: _sheetAnimDuration,
       builder: (ctx) {
         var query = '';
         return StatefulBuilder(
@@ -1971,8 +2012,8 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
             final filtered = q.isEmpty
                 ? baseFiltered
                 : baseFiltered
-                      .where((c) => c.toLowerCase().contains(q))
-                      .toList();
+                    .where((c) => baseLower[c]!.contains(q))
+                    .toList();
             final filteredGroups = <MapEntry<String, List<String>>>[];
             if (groups != null) {
               for (final entry in groups.entries) {
@@ -2340,7 +2381,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                               padding: const EdgeInsets.symmetric(
                                 horizontal: AppSpacing.md,
                               ),
-                              child: const Divider(
+                              child: Divider(
                                 height: AppSpacing.sm,
                                 color: AppColors.border,
                               ),
@@ -3664,7 +3705,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                       ),
                     )
                   else
-                    const Icon(
+                    Icon(
                       Icons.wifi_off_rounded,
                       size: 32,
                       color: AppColors.textMuted,
@@ -3753,7 +3794,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                           ),
                         ),
                         const SizedBox(width: AppSpacing.xs),
-                        const Icon(
+                        Icon(
                           Icons.arrow_forward,
                           size: 16,
                           color: AppColors.white,
@@ -3842,7 +3883,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                     color: AppColors.paymentAction,
                     textureStyle: ClothTextureStyle.canvas,
                     child: _isSubmitting
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 20,
                             height: 20,
                             child: CircularProgressIndicator(
@@ -3924,7 +3965,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                   ],
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.expand_more_rounded,
                 size: 20,
                 color: AppColors.textSub,
@@ -4267,27 +4308,15 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
               child: ClothButton(
                 onPressed: _isSubmitting ? null : _goBack,
                 color: AppColors.surface,
-                side: const BorderSide(color: AppColors.border, width: 2),
+                side: BorderSide(color: AppColors.border, width: 2),
                 textureStyle: ClothTextureStyle.canvas,
                 height: 48,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.arrow_back,
-                      size: 14,
-                      color: AppColors.text,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      l10n.translate('back'),
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.text,
-                      ),
-                    ),
-                  ],
+                // Arrow only: translated labels overflow this narrow button
+                // in longer locales, so the icon carries the action.
+                child: Icon(
+                  Icons.arrow_back,
+                  size: 20,
+                  color: AppColors.text,
                 ),
               ),
             ),
@@ -4306,7 +4335,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
               textureStyle: ClothTextureStyle.felt,
               height: 48,
               child: _isSubmitting
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
@@ -4324,7 +4353,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                           style: AppTypography.buttonMedium,
                         ),
                         const SizedBox(width: AppSpacing.xs),
-                        const Icon(
+                        Icon(
                           Icons.arrow_forward,
                           size: 16,
                           color: AppColors.white,
@@ -4394,7 +4423,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                         color: Color(0xFF16A34A),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.check,
                         color: AppColors.white,
                         size: 40,
@@ -4457,7 +4486,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                           height: 24,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         ),
-                        errorWidget: (_, __, ___) => const Icon(
+                        errorWidget: (_, __, ___) => Icon(
                           Icons.receipt_long,
                           size: 64,
                           color: AppColors.textMuted,
@@ -4507,7 +4536,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                       color: AppColors.white.withValues(alpha: 0.2),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.error_outline_rounded,
                       size: 32,
                       color: AppColors.white,
@@ -4579,7 +4608,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                       onPressed: _retryFromFailed,
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.white,
-                        side: const BorderSide(
+                        side: BorderSide(
                           color: AppColors.white,
                           width: 1.5,
                         ),
@@ -4717,7 +4746,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           if (_cancellingWaiting)
-                            const SizedBox(
+                            SizedBox(
                               width: 14,
                               height: 14,
                               child: CircularProgressIndicator(
@@ -4726,13 +4755,13 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                               ),
                             )
                           else
-                            const Icon(Icons.close, size: 16, color: AppColors.white),
+                            Icon(Icons.close, size: 16, color: AppColors.white),
                           const SizedBox(width: 6),
                           Text(
                             _cancellingWaiting
                                 ? l10n.translate('payment_cancelling')
                                 : l10n.translate('payment_cancel'),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
                               color: AppColors.white,

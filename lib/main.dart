@@ -33,10 +33,8 @@ void main() async {
   PaintingBinding.instance.imageCache.maximumSizeBytes = 40 * 1024 * 1024;
   PaintingBinding.instance.imageCache.maximumSize = 200;
 
-  // White system bars with dark status-bar icons: the clock, signal and battery
-  // sit on white app chrome, so the icons have to be dark to stay readable.
-  // Screens with their own dark artwork (the welcome page) override this with
-  // their own AnnotatedRegion.
+  // Katisha is light-only: keep the system chrome in sync with the white
+  // surface before the first frame is drawn.
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: AppColors.white,
     statusBarIconBrightness: Brightness.dark,

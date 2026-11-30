@@ -318,7 +318,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                           AppSpacing.radiusMd,
                         ),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.delete_outline,
                         color: AppColors.white,
                       ),
@@ -334,7 +334,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                           AppSpacing.radiusMd,
                         ),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.delete_outline,
                         color: AppColors.white,
                       ),
@@ -358,7 +358,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm + AppSpacing.xs,
       ),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.primaryLight,
         border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
@@ -401,7 +401,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             Container(
               width: 80,
               height: 80,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: AppColors.errorBg,
                 shape: BoxShape.circle,
               ),
@@ -452,11 +452,11 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             Container(
               width: 96,
               height: 96,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: AppColors.surfaceVariant,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.notifications_none_rounded,
                 size: 48,
                 color: AppColors.textMuted,
@@ -719,7 +719,7 @@ class _NotificationShimmer extends StatelessWidget {
           Container(
             width: 40,
             height: 40,
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: AppColors.border,
               shape: BoxShape.circle,
             ),

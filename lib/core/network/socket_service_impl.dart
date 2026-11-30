@@ -4,6 +4,15 @@ import 'package:socket_io_client/socket_io_client.dart' as io;
 
 import 'socket_service.dart';
 
+/// Derives the Socket.IO server origin from the REST base URL. Using
+/// `replaceAll('/api', '')` also strips the `/api` inside
+/// `https://api.katisha.today`, leaving a hostless URL that throws on connect.
+String socketServerUrl(String baseUrl) {
+  final parsed = Uri.parse(baseUrl);
+  if (!parsed.hasScheme || parsed.host.isEmpty) return baseUrl;
+  return parsed.origin;
+}
+
 class SocketServiceImpl implements SocketService {
   io.Socket? _socket;
   bool _connected = false;
@@ -24,7 +33,7 @@ class SocketServiceImpl implements SocketService {
       'API_BASE_URL',
       defaultValue: 'https://api.katisha.today/api',
     );
-    final serverUrl = baseUrl.replaceAll('/api', '');
+    final serverUrl = socketServerUrl(baseUrl);
 
     // A previous socket can exist while `_connected` is false (dropped link,
     // reconnect attempts exhausted). Creating another one over it would leave

@@ -673,7 +673,7 @@ class _AgentBookingsScreenState extends ConsumerState<AgentBookingsScreen> {
           IconButton(
             tooltip: 'Log out',
             onPressed: _logout,
-            icon: const Icon(Icons.logout_rounded, color: AppColors.textSub),
+            icon: Icon(Icons.logout_rounded, color: AppColors.textSub),
           ),
           const SizedBox(width: 4),
         ],
@@ -1078,7 +1078,7 @@ class _AgentBookingsScreenState extends ConsumerState<AgentBookingsScreen> {
             Container(
               width: 80,
               height: 80,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: AppColors.errorBg,
                 shape: BoxShape.circle,
               ),
@@ -1215,7 +1215,7 @@ class _AgentBookingsScreenState extends ConsumerState<AgentBookingsScreen> {
                           const SizedBox(height: 4),
                           Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.directions_bus_filled_rounded,
                                 size: 13,
                                 color: AppColors.textMuted,
@@ -1267,7 +1267,7 @@ class _AgentBookingsScreenState extends ConsumerState<AgentBookingsScreen> {
                       color: AppColors.white.withValues(alpha: 0.75),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.keyboard_arrow_down_rounded,
                       size: 24,
                       color: AppColors.textSub,
@@ -1373,7 +1373,7 @@ class _AgentBookingsScreenState extends ConsumerState<AgentBookingsScreen> {
                       backgroundColor: _kGray,
                       minimumSize: const Size(36, 36),
                     ),
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.close_rounded,
                       size: 18,
                       color: AppColors.textSub,
@@ -1510,7 +1510,7 @@ class _BookingDetailsSheetState extends ConsumerState<_BookingDetailsSheet> {
       child: Container(
         constraints: BoxConstraints(maxHeight: media.size.height * 0.92),
         clipBehavior: Clip.antiAlias,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.white,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
@@ -1625,7 +1625,7 @@ class _BookingDetailsSheetState extends ConsumerState<_BookingDetailsSheet> {
               backgroundColor: _kGray,
               minimumSize: const Size(36, 36),
             ),
-            icon: const Icon(
+            icon: Icon(
               Icons.close_rounded,
               size: 18,
               color: AppColors.textSub,
@@ -1653,7 +1653,7 @@ class _BookingDetailsSheetState extends ConsumerState<_BookingDetailsSheet> {
               _booking.agency!.name.isNotEmpty) ...[
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.directions_bus_rounded,
                   size: 15,
                   color: AppColors.textMuted,
@@ -1690,7 +1690,7 @@ class _BookingDetailsSheetState extends ConsumerState<_BookingDetailsSheet> {
                     const SizedBox(height: 16),
                     Container(width: 28, height: 2, color: _kGrayStrong),
                     const SizedBox(height: 3),
-                    const Icon(
+                    Icon(
                       Icons.arrow_forward_rounded,
                       size: 15,
                       color: AppColors.textSub,
@@ -1773,7 +1773,7 @@ class _BookingDetailsSheetState extends ConsumerState<_BookingDetailsSheet> {
               Container(
                 width: 7,
                 height: 7,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: AppColors.text,
                   shape: BoxShape.circle,
                 ),
@@ -1919,7 +1919,7 @@ class _BookingDetailsSheetState extends ConsumerState<_BookingDetailsSheet> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.location_on_outlined,
                       size: 12,
                       color: AppColors.textMuted,
@@ -2032,11 +2032,11 @@ class _BookingDetailsSheetState extends ConsumerState<_BookingDetailsSheet> {
             Container(
               width: 40,
               height: 40,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: AppColors.white,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.photo_camera_outlined,
                 size: 18,
                 color: AppColors.textMuted,
@@ -2077,7 +2077,7 @@ class _BookingDetailsSheetState extends ConsumerState<_BookingDetailsSheet> {
                         width: 52,
                         height: 52,
                         color: AppColors.white,
-                        child: const Icon(
+                        child: Icon(
                           Icons.receipt_long_rounded,
                           color: AppColors.textSub,
                           size: 20,
@@ -2099,7 +2099,7 @@ class _BookingDetailsSheetState extends ConsumerState<_BookingDetailsSheet> {
                           width: 52,
                           height: 52,
                           color: AppColors.white,
-                          child: const Icon(
+                          child: Icon(
                             Icons.image_not_supported_outlined,
                             color: AppColors.textMuted,
                             size: 18,
@@ -2129,7 +2129,7 @@ class _BookingDetailsSheetState extends ConsumerState<_BookingDetailsSheet> {
                   ],
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.chevron_right_rounded,
                 color: AppColors.textMuted,
               ),
@@ -2190,7 +2190,7 @@ class _BookingDetailsSheetState extends ConsumerState<_BookingDetailsSheet> {
         ),
         child: Row(
           children: [
-            const Icon(
+            Icon(
               Icons.hourglass_top_rounded,
               size: 16,
               color: AppColors.textMuted,

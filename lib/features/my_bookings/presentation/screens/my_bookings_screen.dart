@@ -304,7 +304,7 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen> {
     final l10n = AppLocalizations.of(context);
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       appBar: KatishaAppBar(title: l10n.translate('my_bookings')),
       body: _buildBody(l10n),
     );
@@ -630,9 +630,9 @@ class _BookingCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
+        border: Border.all(color: AppColors.border, width: 1),
       ),
       child: Material(
         color: Colors.transparent,
@@ -993,7 +993,7 @@ class _TicketModalState extends ConsumerState<_TicketModal> {
                         width: ticketWidth,
                         constraints: BoxConstraints(maxHeight: ticketHeight),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppColors.white,
                           borderRadius: BorderRadius.circular(20),
                           boxShadow: [
                             BoxShadow(
@@ -1044,7 +1044,7 @@ class _TicketModalState extends ConsumerState<_TicketModal> {
                           vertical: 14,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppColors.white,
                           borderRadius: BorderRadius.circular(12),
                           boxShadow: [
                             BoxShadow(
@@ -1103,7 +1103,7 @@ class _TicketModalState extends ConsumerState<_TicketModal> {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.white,
                       borderRadius: BorderRadius.circular(12),
                       boxShadow: [
                         BoxShadow(

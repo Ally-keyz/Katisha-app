@@ -397,7 +397,7 @@ class _PaymentWaitingScreenState extends ConsumerState<PaymentWaitingScreen> {
                       child: ElevatedButton.icon(
                         onPressed: _cancelling ? null : _cancelPayment,
                         icon: _cancelling
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 14,
                                 height: 14,
                                 child: CircularProgressIndicator(

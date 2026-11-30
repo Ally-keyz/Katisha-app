@@ -205,7 +205,7 @@ class _SearchSummaryBar extends StatelessWidget {
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm + 2,
       ),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
         border: Border(
           bottom: BorderSide(color: AppColors.border, width: 1),
@@ -222,7 +222,7 @@ class _SearchSummaryBar extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: AppSpacing.sm),
             child: Icon(
               Icons.arrow_forward_rounded,
@@ -337,7 +337,7 @@ class _RouteCard extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.schedule_rounded,
                         size: 14,
                         color: AppColors.textMuted,
@@ -364,7 +364,7 @@ class _RouteCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(horizontal: AppSpacing.sm),
                   child: Icon(
                     Icons.arrow_forward_rounded,
@@ -388,7 +388,7 @@ class _RouteCard extends StatelessWidget {
               const SizedBox(height: AppSpacing.xs),
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.place_outlined,
                     size: 12,
                     color: AppColors.textMuted,
@@ -504,7 +504,7 @@ class _EmptyState extends StatelessWidget {
                 color: AppColors.surfaceVariant,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.search_off_rounded,
                 size: 40,
                 color: AppColors.textMuted,
@@ -546,7 +546,7 @@ class _ErrorState extends StatelessWidget {
             Container(
               width: 80,
               height: 80,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: AppColors.errorBg,
                 shape: BoxShape.circle,
               ),

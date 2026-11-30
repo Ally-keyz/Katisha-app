@@ -274,7 +274,7 @@ class _TicketViewScreenState extends ConsumerState<TicketViewScreen> {
                   borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
                   border: Border.all(color: AppColors.border),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.arrow_back_rounded,
                   size: 18,
                   color: AppColors.textSub,
@@ -701,7 +701,7 @@ class _TicketViewScreenState extends ConsumerState<TicketViewScreen> {
                   color: AppColors.primary,
                   borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.directions_bus_rounded,
                   color: AppColors.white,
                   size: 22,
@@ -911,7 +911,7 @@ class _TicketViewScreenState extends ConsumerState<TicketViewScreen> {
                     ],
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.open_in_full_rounded,
                   size: 17,
                   color: AppColors.textMuted,

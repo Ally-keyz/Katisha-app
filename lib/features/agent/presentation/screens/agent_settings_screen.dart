@@ -228,7 +228,7 @@ class _AgentSettingsViewState extends ConsumerState<AgentSettingsView> {
           Container(
             width: 56,
             height: 56,
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: AppColors.white,
               shape: BoxShape.circle,
             ),
@@ -416,7 +416,7 @@ class _AgentSettingsViewState extends ConsumerState<AgentSettingsView> {
               textStyle: AppTypography.buttonMedium,
             ),
             child: _saving
-                ? const SizedBox(
+                ? SizedBox(
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(
@@ -540,7 +540,7 @@ class _AgentSettingsViewState extends ConsumerState<AgentSettingsView> {
               Container(
                 width: 38,
                 height: 38,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: AppColors.white,
                   shape: BoxShape.circle,
                 ),
@@ -605,7 +605,7 @@ class _AgentSettingsViewState extends ConsumerState<AgentSettingsView> {
                 textStyle: AppTypography.buttonSmall,
               ),
               child: _requestingAlerts
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 16,
                       height: 16,
                       child: CircularProgressIndicator(

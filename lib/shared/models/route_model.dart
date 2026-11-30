@@ -58,6 +58,7 @@ class RouteModel {
   final int? effectivePrice;
   final int? originalPrice;
   final bool promotionActive;
+  final DateTime? promotionEndsAt;
   final String? promotionLabel;
   final List<RouteStop> stops;
   final List<String> provinces;
@@ -76,6 +77,7 @@ class RouteModel {
     this.effectivePrice,
     this.originalPrice,
     this.promotionActive = false,
+    this.promotionEndsAt,
     this.promotionLabel,
     this.stops = const [],
     this.provinces = const [],
@@ -106,6 +108,9 @@ class RouteModel {
       effectivePrice: json['effectivePrice'] as int?,
       originalPrice: json['originalPrice'] as int?,
       promotionActive: json['promotionActive'] as bool? ?? false,
+      promotionEndsAt: json['promotionEndsAt'] != null
+          ? DateTime.tryParse(json['promotionEndsAt'] as String)
+          : null,
       promotionLabel: json['promotionLabel'] as String?,
       stops: (json['stops'] as List<dynamic>?)
               ?.map((s) => RouteStop.fromJson(s as Map<String, dynamic>))
@@ -138,6 +143,7 @@ class RouteModel {
         'effectivePrice': effectivePrice,
         'originalPrice': originalPrice,
         'promotionActive': promotionActive,
+        'promotionEndsAt': promotionEndsAt?.toIso8601String(),
         'promotionLabel': promotionLabel,
         'stops': stops.map((s) => s.toJson()).toList(),
         'provinces': provinces,
