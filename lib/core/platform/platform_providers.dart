@@ -52,7 +52,10 @@ final fileServiceProvider = Provider<FileService>((ref) {
 Future<List<Override>> createAppOverrides() async {
   final plugin = FlutterLocalNotificationsPlugin();
   final prefs = await SharedPreferences.getInstance();
-  final notificationService = NotificationServiceImpl(plugin: plugin, prefs: prefs);
+  final notificationService = NotificationServiceImpl(
+    plugin: plugin,
+    prefs: prefs,
+  );
   unawaited(_initializeNotifications(notificationService));
 
   final localStore = LocalNotificationStore(prefs);
@@ -114,6 +117,12 @@ class _NoOpNotificationService implements NotificationService {
   Future<void> cancelJourneyAlert(String bookingId) async {}
 
   @override
+  Future<void> scheduleAgentDailyReminder() async {}
+
+  @override
+  Future<void> cancelAgentDailyReminder() async {}
+
+  @override
   Future<void> cancelAll() async {}
   @override
   Future<void> showImmediateAlert({
@@ -128,9 +137,7 @@ class _NoOpNotificationService implements NotificationService {
   @override
   Future<NotificationPayload?> getLaunchNotification() async => null;
   @override
-  Stream<NotificationPayload> get onNotificationTapped =>
-      const Stream.empty();
+  Stream<NotificationPayload> get onNotificationTapped => const Stream.empty();
   @override
-  Stream<NotificationPayload> get onForegroundAlert =>
-      const Stream.empty();
+  Stream<NotificationPayload> get onForegroundAlert => const Stream.empty();
 }

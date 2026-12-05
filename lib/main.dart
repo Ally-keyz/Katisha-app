@@ -35,13 +35,15 @@ void main() async {
 
   // Katisha is light-only: keep the system chrome in sync with the white
   // surface before the first frame is drawn.
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: AppColors.white,
-    statusBarIconBrightness: Brightness.dark,
-    statusBarBrightness: Brightness.light,
-    systemNavigationBarColor: AppColors.white,
-    systemNavigationBarIconBrightness: Brightness.dark,
-  ));
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: AppColors.white,
+      statusBarIconBrightness: Brightness.dark,
+      statusBarBrightness: Brightness.light,
+      systemNavigationBarColor: AppColors.white,
+      systemNavigationBarIconBrightness: Brightness.dark,
+    ),
+  );
 
   final overrides = await createAppOverrides();
 
@@ -53,12 +55,7 @@ void main() async {
   final initialLocale = await LanguagePreference.getLocale();
   overrides.add(appLocaleProvider.overrideWith((ref) => initialLocale));
 
-  runApp(
-    ProviderScope(
-      overrides: overrides,
-      child: const KatishaApp(),
-    ),
-  );
+  runApp(ProviderScope(overrides: overrides, child: const KatishaApp()));
 }
 
 class KatishaApp extends ConsumerStatefulWidget {
@@ -100,8 +97,9 @@ class _KatishaAppState extends ConsumerState<KatishaApp>
 
   void _setupNotificationTapListener() {
     final notificationService = ref.read(notificationServiceProvider);
-    _notificationTapSub =
-        notificationService.onNotificationTapped.listen((payload) {
+    _notificationTapSub = notificationService.onNotificationTapped.listen((
+      payload,
+    ) {
       if (!mounted) return;
       final router = ref.read(appRouterProvider);
       _handleNotificationNavigation(router, payload);
@@ -128,12 +126,12 @@ class _KatishaAppState extends ConsumerState<KatishaApp>
 
   /// Keeps the backend's copy of this device's FCM token current.
   void _setupDeviceTokenSync() {
-    _tokenRefreshSub =
-        ref.read(notificationServiceProvider).onDeviceTokenRefresh.listen(
-      (token) {
-        unawaited(_registerDeviceToken(tokenOverride: token));
-      },
-    );
+    _tokenRefreshSub = ref
+        .read(notificationServiceProvider)
+        .onDeviceTokenRefresh
+        .listen((token) {
+          unawaited(_registerDeviceToken(tokenOverride: token));
+        });
   }
 
   /// Sends the FCM token to the API so the server can push to this device.
@@ -150,9 +148,7 @@ class _KatishaAppState extends ConsumerState<KatishaApp>
     var token = tokenOverride;
     for (var attempt = 0; attempt < 3; attempt++) {
       try {
-        token ??= await ref
-            .read(notificationServiceProvider)
-            .getDeviceToken();
+        token ??= await ref.read(notificationServiceProvider).getDeviceToken();
         if (token == null || token.isEmpty) {
           // Clear an empty override so the next attempt fetches a fresh token
           // instead of looping with the same useless value.
@@ -165,13 +161,15 @@ class _KatishaAppState extends ConsumerState<KatishaApp>
         }
         if (token == _registeredDeviceToken) return;
 
-        await ref.read(apiClientProvider).post(
-          '/auth/device-token',
-          data: {
-            'token': token,
-            'platform': Platform.isIOS ? 'ios' : 'android',
-          },
-        );
+        await ref
+            .read(apiClientProvider)
+            .post(
+              '/auth/device-token',
+              data: {
+                'token': token,
+                'platform': Platform.isIOS ? 'ios' : 'android',
+              },
+            );
         _registeredDeviceToken = token;
         await ref
             .read(sharedPreferencesProvider)
@@ -190,9 +188,10 @@ class _KatishaAppState extends ConsumerState<KatishaApp>
   /// on logout, so event subscriptions never outlive the account that owns
   /// them.
   void _setupSessionAndSocket() {
-    _sessionSub = ref.read(sessionProvider.notifier).stream.listen(
-          _onSessionChanged,
-        );
+    _sessionSub = ref
+        .read(sessionProvider.notifier)
+        .stream
+        .listen(_onSessionChanged);
     _onSessionChanged(ref.read(sessionProvider));
   }
 
@@ -200,13 +199,16 @@ class _KatishaAppState extends ConsumerState<KatishaApp>
     final previousUser = _session;
     _session = user;
 
+    final notificationService = ref.read(notificationServiceProvider);
+
     if (user == null) {
       // A real logout (not the initial null before session restore) must wipe
       // the previous account's cached alerts and lock-screen notifications.
       if (previousUser != null) {
         unawaited(ref.read(localNotificationStoreProvider).clear());
-        unawaited(ref.read(notificationServiceProvider).cancelAll());
+        unawaited(notificationService.cancelAll());
       }
+      unawaited(notificationService.cancelAgentDailyReminder());
       _socketEventSub?.cancel();
       _socketEventSub = null;
       _registeredDeviceToken = null;
@@ -223,6 +225,14 @@ class _KatishaAppState extends ConsumerState<KatishaApp>
     // Tokens are loaded before the session is restored, so this refresh sees
     // the authenticated state and restores this account's unread badge.
     unawaited(ref.read(badgeCountsProvider.notifier).refresh());
+
+    // Agents get a 6 PM nudge every day, even on days without new bookings.
+    // Rescheduling replaces the previous alarm (fixed notification ID).
+    if (user.isAgent) {
+      unawaited(notificationService.scheduleAgentDailyReminder());
+    } else {
+      unawaited(notificationService.cancelAgentDailyReminder());
+    }
 
     final socket = ref.read(socketServiceProvider);
     // Always make sure the handler is attached. Returning early when the socket
@@ -252,7 +262,8 @@ class _KatishaAppState extends ConsumerState<KatishaApp>
         final message = data['message']?.toString();
         final origin = data['origin']?.toString();
         final destination = data['destination']?.toString();
-        final body = message ??
+        final body =
+            message ??
             (origin != null && destination != null
                 ? 'New booking $reference · $origin → $destination'
                 : 'A new booking is waiting for you.');
@@ -295,8 +306,10 @@ class _KatishaAppState extends ConsumerState<KatishaApp>
         final message = data['message']?.toString();
         unawaited(
           notificationService.showImmediateAlert(
-            title: 'Booking needs attention${reference.isEmpty ? '' : ' · $reference'}',
-            body: message ??
+            title:
+                'Booking needs attention${reference.isEmpty ? '' : ' · $reference'}',
+            body:
+                message ??
                 'A booking has been waiting for your action for over 24 hours.',
             type: 'agent_reminder',
             entityId: data['bookingId']?.toString(),
@@ -310,7 +323,8 @@ class _KatishaAppState extends ConsumerState<KatishaApp>
         // may have been preparing to issue.
         if (_session?.isAgent != true) return;
         final reference = data['referenceCode']?.toString() ?? '';
-        final cancelled = (data['status']?.toString().toLowerCase() ?? '') != 'rejected';
+        final cancelled =
+            (data['status']?.toString().toLowerCase() ?? '') != 'rejected';
         unawaited(
           notificationService.showImmediateAlert(
             title: cancelled
@@ -353,21 +367,21 @@ class _KatishaAppState extends ConsumerState<KatishaApp>
         }
         final (String title, String body) = switch (status) {
           'confirmed' => (
-              'Booking confirmed',
-              'Your booking${reference.isEmpty ? '' : ' $reference'} is confirmed and paid.',
-            ),
+            'Booking confirmed',
+            'Your booking${reference.isEmpty ? '' : ' $reference'} is confirmed and paid.',
+          ),
           'cancelled' => (
-              'Booking cancelled',
-              'Your booking${reference.isEmpty ? '' : ' $reference'} has been cancelled.',
-            ),
+            'Booking cancelled',
+            'Your booking${reference.isEmpty ? '' : ' $reference'} has been cancelled.',
+          ),
           'rejected' => (
-              'Booking rejected',
-              'Your booking${reference.isEmpty ? '' : ' $reference'} was rejected. Open the app for details.',
-            ),
+            'Booking rejected',
+            'Your booking${reference.isEmpty ? '' : ' $reference'} was rejected. Open the app for details.',
+          ),
           'failed' => (
-              'Payment failed',
-              'We could not confirm your payment. Please try again.',
-            ),
+            'Payment failed',
+            'We could not confirm your payment. Please try again.',
+          ),
           _ => ('Booking update', 'There is an update on your booking.'),
         };
         unawaited(
@@ -394,9 +408,8 @@ class _KatishaAppState extends ConsumerState<KatishaApp>
 
       case 'notification':
         final title = data['title']?.toString() ?? 'Katisha';
-        final body = data['message']?.toString() ??
-            data['body']?.toString() ??
-            '';
+        final body =
+            data['message']?.toString() ?? data['body']?.toString() ?? '';
         if (body.isEmpty) break;
         unawaited(
           notificationService.showImmediateAlert(
@@ -457,6 +470,9 @@ class _KatishaAppState extends ConsumerState<KatishaApp>
               ? '/agent?booking=$entityId'
               : '/agent',
         );
+        break;
+      case 'agent_daily_reminder':
+        router.push('/agent');
         break;
       case 'booking_closed':
         router.push('/agent');

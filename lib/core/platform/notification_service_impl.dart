@@ -24,6 +24,15 @@ const String _kDismissAgentActionId = 'dismiss_agent_alert';
 const String _kJourneyChannelId = 'Katisha_journey_alerts_v4';
 const String _kBookingChannelId = 'Katisha_booking_alerts_v2';
 const String _kAgentChannelId = 'Katisha_agent_alerts_v3';
+const String _kAgentReminderChannelId = 'Katisha_agent_daily_reminder_v1';
+
+/// Fixed ID so rescheduling replaces the previous daily reminder instead of
+/// leaving one notification per login.
+const int _kAgentDailyReminderNotificationId = 2147483000;
+
+/// Katisha operates in Rwanda; a fixed location keeps the 6 PM reminder at
+/// 18:00 EAT even when the device travels or reports a different timezone.
+const String _kAgentReminderTimezone = 'Africa/Kigali';
 
 /// White silhouette drawable used as the Android status-bar icon. Mipmap
 /// launcher icons are not valid notification small icons (adaptive icons can
@@ -76,20 +85,23 @@ class NotificationServiceImpl implements NotificationService {
   late final AndroidNotificationDetails _journeyAndroidDetails;
   late final AndroidNotificationDetails _bookingAndroidDetails;
   late final AndroidNotificationDetails _agentAndroidDetails;
+  late final AndroidNotificationDetails _agentReminderAndroidDetails;
   late final DarwinNotificationDetails _journeyIOSDetails;
   late final DarwinNotificationDetails _bookingIOSDetails;
   late final DarwinNotificationDetails _agentIOSDetails;
+  late final DarwinNotificationDetails _agentReminderIOSDetails;
   late final NotificationDetails _journeyNotificationDetails;
   late final NotificationDetails _bookingNotificationDetails;
   late final NotificationDetails _agentNotificationDetails;
+  late final NotificationDetails _agentReminderNotificationDetails;
 
   NotificationServiceImpl({
     required FlutterLocalNotificationsPlugin plugin,
     required SharedPreferences prefs,
     bool firebaseEnabled = true,
-  })  : _plugin = plugin,
-        _prefs = prefs,
-        _firebaseEnabled = firebaseEnabled {
+  }) : _plugin = plugin,
+       _prefs = prefs,
+       _firebaseEnabled = firebaseEnabled {
     _journeyAndroidDetails = AndroidNotificationDetails(
       _kJourneyChannelId,
       'Departure Alerts',
@@ -149,7 +161,14 @@ class NotificationServiceImpl implements NotificationService {
       sound: const RawResourceAndroidNotificationSound('alarm_clock'),
       playSound: true,
       enableVibration: true,
-      vibrationPattern: Int64List.fromList(const [0, 1000, 500, 1000, 500, 1000]),
+      vibrationPattern: Int64List.fromList(const [
+        0,
+        1000,
+        500,
+        1000,
+        500,
+        1000,
+      ]),
       category: AndroidNotificationCategory.alarm,
       fullScreenIntent: true,
       ongoing: true,
@@ -169,6 +188,22 @@ class NotificationServiceImpl implements NotificationService {
           cancelNotification: true,
         ),
       ],
+    );
+    // A calm once-a-day nudge for agents, distinct from the loud alarms that
+    // fire when a booking actually needs action.
+    _agentReminderAndroidDetails = AndroidNotificationDetails(
+      _kAgentReminderChannelId,
+      'Daily Agent Reminder',
+      channelDescription:
+          'A daily 6 PM reminder for agents to check their bookings',
+      importance: Importance.defaultImportance,
+      priority: Priority.defaultPriority,
+      ticker: 'Daily reminder',
+      icon: _kSmallIcon,
+      sound: const RawResourceAndroidNotificationSound('notification'),
+      playSound: true,
+      enableVibration: true,
+      visibility: NotificationVisibility.public,
     );
     _journeyIOSDetails = const DarwinNotificationDetails(
       presentAlert: true,
@@ -196,6 +231,14 @@ class NotificationServiceImpl implements NotificationService {
       interruptionLevel: InterruptionLevel.timeSensitive,
       categoryIdentifier: 'agent_alert',
     );
+    _agentReminderIOSDetails = const DarwinNotificationDetails(
+      presentAlert: true,
+      presentBadge: true,
+      presentSound: true,
+      presentBanner: true,
+      presentList: true,
+      interruptionLevel: InterruptionLevel.active,
+    );
     _journeyNotificationDetails = NotificationDetails(
       android: _journeyAndroidDetails,
       iOS: _journeyIOSDetails,
@@ -207,6 +250,10 @@ class NotificationServiceImpl implements NotificationService {
     _agentNotificationDetails = NotificationDetails(
       android: _agentAndroidDetails,
       iOS: _agentIOSDetails,
+    );
+    _agentReminderNotificationDetails = NotificationDetails(
+      android: _agentReminderAndroidDetails,
+      iOS: _agentReminderIOSDetails,
     );
   }
 
@@ -251,10 +298,7 @@ class NotificationServiceImpl implements NotificationService {
         ),
       ],
     );
-    final settings = InitializationSettings(
-      android: androidInit,
-      iOS: iosInit,
-    );
+    final settings = InitializationSettings(android: androidInit, iOS: iosInit);
 
     await _plugin.initialize(
       settings,
@@ -274,19 +318,17 @@ class NotificationServiceImpl implements NotificationService {
             unawaited(handleSnooze(bookingId));
             return;
           }
-          _notificationTappedController.add(
-            NotificationPayload.fromMap(data),
-          );
+          _notificationTappedController.add(NotificationPayload.fromMap(data));
         }
       },
-      onDidReceiveBackgroundNotificationResponse:
-          notificationTapBackground,
+      onDidReceiveBackgroundNotificationResponse: notificationTapBackground,
     );
 
     if (Platform.isAndroid) {
-      final androidPlugin =
-          _plugin.resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>();
+      final androidPlugin = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
       await androidPlugin?.createNotificationChannel(
         const AndroidNotificationChannel(
           _kJourneyChannelId,
@@ -322,6 +364,17 @@ class NotificationServiceImpl implements NotificationService {
           enableVibration: true,
         ),
       );
+      await androidPlugin?.createNotificationChannel(
+        const AndroidNotificationChannel(
+          _kAgentReminderChannelId,
+          'Daily Agent Reminder',
+          description:
+              'A daily 6 PM reminder for agents to check their bookings',
+          importance: Importance.defaultImportance,
+          playSound: true,
+          enableVibration: true,
+        ),
+      );
     }
 
     // FCM is optional: without google-services.json (or on a platform where
@@ -354,10 +407,12 @@ class NotificationServiceImpl implements NotificationService {
         sound: false,
       );
 
-      _fcmMessageSub =
-          FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
-      _fcmOpenedSub = FirebaseMessaging.onMessageOpenedApp
-          .listen(_handleMessageOpened);
+      _fcmMessageSub = FirebaseMessaging.onMessage.listen(
+        _handleForegroundMessage,
+      );
+      _fcmOpenedSub = FirebaseMessaging.onMessageOpenedApp.listen(
+        _handleMessageOpened,
+      );
       // `getToken` is the registration token the Admin SDK sends to. The new
       // `register()` API yields a Firebase Installation ID, which firebase-admin
       // cannot target, so the deprecated token APIs remain the correct choice.
@@ -436,7 +491,8 @@ class NotificationServiceImpl implements NotificationService {
 
   NotificationPayload _payloadFromMessage(RemoteMessage message) {
     final data = message.data;
-    final title = (data['title'] ?? message.notification?.title ?? '').toString();
+    final title = (data['title'] ?? message.notification?.title ?? '')
+        .toString();
     final body = (data['body'] ?? message.notification?.body ?? '').toString();
     final type = (data['type'] ?? 'notification').toString();
     final rawId = (data['entity_id'] ?? data['bookingId'] ?? '').toString();
@@ -544,9 +600,10 @@ class NotificationServiceImpl implements NotificationService {
     }
 
     if (Platform.isAndroid) {
-      final androidPlugin =
-          _plugin.resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>();
+      final androidPlugin = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
       if (androidPlugin != null) {
         try {
           final granted = await androidPlugin.requestNotificationsPermission();
@@ -556,9 +613,10 @@ class NotificationServiceImpl implements NotificationService {
         }
       }
     } else if (Platform.isIOS) {
-      final iosPlugin =
-          _plugin.resolvePlatformSpecificImplementation<
-              IOSFlutterLocalNotificationsPlugin>();
+      final iosPlugin = _plugin
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >();
       if (iosPlugin != null) {
         try {
           // Do not request `critical` here: critical alerts require a special
@@ -587,16 +645,20 @@ class NotificationServiceImpl implements NotificationService {
     }
 
     if (Platform.isAndroid) {
-      final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
+      final androidPlugin = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
       try {
         return await androidPlugin?.areNotificationsEnabled();
       } catch (_) {
         return null;
       }
     } else if (Platform.isIOS) {
-      final iosPlugin = _plugin.resolvePlatformSpecificImplementation<
-          IOSFlutterLocalNotificationsPlugin>();
+      final iosPlugin = _plugin
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >();
       try {
         final options = await iosPlugin?.checkPermissions();
         if (options == null) return null;
@@ -648,8 +710,9 @@ class NotificationServiceImpl implements NotificationService {
     required DateTime departureTime,
     required int minutesBefore,
   }) async {
-    final scheduledTime =
-        departureTime.subtract(Duration(minutes: minutesBefore));
+    final scheduledTime = departureTime.subtract(
+      Duration(minutes: minutesBefore),
+    );
 
     if (scheduledTime.isBefore(DateTime.now())) {
       return;
@@ -668,8 +731,7 @@ class NotificationServiceImpl implements NotificationService {
       'minutes_before': minutesBefore,
     });
 
-    final notificationId =
-        _bookingToNotificationId(bookingId) + minutesBefore;
+    final notificationId = _bookingToNotificationId(bookingId) + minutesBefore;
     final tzScheduledTime = tz.TZDateTime.from(scheduledTime, tz.local);
 
     // Exact alarms can be refused when the user has not granted "Alarms &
@@ -719,6 +781,70 @@ class NotificationServiceImpl implements NotificationService {
   }
 
   @override
+  Future<void> scheduleAgentDailyReminder() async {
+    try {
+      await _ensureInitialized();
+
+      final location = tz.getLocation(_kAgentReminderTimezone);
+      final now = tz.TZDateTime.now(location);
+      var next = tz.TZDateTime(location, now.year, now.month, now.day, 18);
+      if (!next.isAfter(now)) {
+        next = next.add(const Duration(days: 1));
+      }
+
+      const title = 'Check today’s bookings';
+      const body =
+          'Open Katisha to check your assigned bookings, even if no new booking has come in.';
+      final payload = _encodePayload({
+        'title': title,
+        'body': body,
+        'type': 'agent_daily_reminder',
+        'entity_id': '',
+      });
+
+      try {
+        await _plugin.zonedSchedule(
+          _kAgentDailyReminderNotificationId,
+          title,
+          body,
+          next,
+          _agentReminderNotificationDetails,
+          payload: payload,
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+          matchDateTimeComponents: DateTimeComponents.time,
+        );
+      } catch (error) {
+        debugPrint('[Notifications] Exact daily reminder refused: $error');
+        await _plugin.zonedSchedule(
+          _kAgentDailyReminderNotificationId,
+          title,
+          body,
+          next,
+          _agentReminderNotificationDetails,
+          payload: payload,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+          matchDateTimeComponents: DateTimeComponents.time,
+        );
+      }
+    } catch (error) {
+      debugPrint('[Notifications] Could not schedule daily reminder: $error');
+    }
+  }
+
+  @override
+  Future<void> cancelAgentDailyReminder() async {
+    try {
+      await _plugin.cancel(_kAgentDailyReminderNotificationId);
+    } catch (error) {
+      debugPrint('[Notifications] Could not cancel daily reminder: $error');
+    }
+  }
+
+  @override
   Future<void> cancelAll() async {
     try {
       // Clears both pending alarms and alerts already on the lock screen.
@@ -745,8 +871,9 @@ class NotificationServiceImpl implements NotificationService {
       'entity_id': entityId ?? '',
     });
 
-    final notificationId =
-        DateTime.now().millisecondsSinceEpoch.remainder(100000);
+    final notificationId = DateTime.now().millisecondsSinceEpoch.remainder(
+      100000,
+    );
 
     await _plugin.show(
       notificationId,
@@ -772,8 +899,9 @@ class NotificationServiceImpl implements NotificationService {
     final newCount = currentCount + 1;
     await _prefs.setInt('$_kSnoozePrefix$bookingId', newCount);
 
-    final snoozeTime =
-        DateTime.now().add(const Duration(minutes: _kSnoozeMinutes));
+    final snoozeTime = DateTime.now().add(
+      const Duration(minutes: _kSnoozeMinutes),
+    );
     final notificationId =
         _bookingToNotificationId(bookingId) + _kSnoozeMinutes;
     final title = 'Snoozed departure alert';
@@ -866,8 +994,10 @@ class NotificationServiceImpl implements NotificationService {
 
   String _encodePayload(Map<String, dynamic> data) {
     return data.entries
-        .map((e) =>
-            '${Uri.encodeComponent(e.key)}=${Uri.encodeComponent(e.value.toString())}')
+        .map(
+          (e) =>
+              '${Uri.encodeComponent(e.key)}=${Uri.encodeComponent(e.value.toString())}',
+        )
         .join('&');
   }
 
@@ -936,6 +1066,8 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   // reference" and the catch block swallowed the message. Rendering a data-only
   // push needs a registered background engine, so simply skip it — the server
   // does not send data-only notifications.
-  debugPrint('[Push] data-only message ignored in background isolate: '
-      '${message.data}');
+  debugPrint(
+    '[Push] data-only message ignored in background isolate: '
+    '${message.data}',
+  );
 }

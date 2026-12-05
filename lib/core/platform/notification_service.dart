@@ -89,6 +89,12 @@ abstract class NotificationService {
   /// Cancels a previously scheduled journey alert by booking ID.
   Future<void> cancelJourneyAlert(String bookingId);
 
+  /// Schedules a daily local reminder for agents at 6:00 PM local time.
+  Future<void> scheduleAgentDailyReminder();
+
+  /// Cancels the daily local reminder for agents.
+  Future<void> cancelAgentDailyReminder();
+
   /// Cancels all displayed and scheduled local notifications.
   ///
   /// Called on a real logout so the previous account's lock-screen alerts do

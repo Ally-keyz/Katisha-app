@@ -406,11 +406,12 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
       _routes = [route];
       _searchingRoutes = false;
       _routeError = null;
-      _selectedPickupPoint = route.stops.any(
-        (s) =>
-            s.name.toLowerCase() != _origin!.toLowerCase() &&
-            s.name.toLowerCase() != _destination!.toLowerCase(),
-      )
+      _selectedPickupPoint =
+          route.stops.any(
+            (s) =>
+                s.name.toLowerCase() != _origin!.toLowerCase() &&
+                s.name.toLowerCase() != _destination!.toLowerCase(),
+          )
           ? 'Bus Station'
           : null;
       _agencyWorkingHours = [];
@@ -892,11 +893,13 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
           _cachedUserName = resolvedName;
           setState(() {});
 
-          unawaited(_adoptGuestAccount(
-            user: userMap,
-            accessToken: accessToken,
-            refreshToken: refreshToken,
-          ));
+          unawaited(
+            _adoptGuestAccount(
+              user: userMap,
+              accessToken: accessToken,
+              refreshToken: refreshToken,
+            ),
+          );
         }
 
         // Extract booking details from either flat response or nested booking object
@@ -1003,7 +1006,9 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
     required String refreshToken,
   }) async {
     try {
-      await ref.read(sessionProvider.notifier).adoptFromBooking(
+      await ref
+          .read(sessionProvider.notifier)
+          .adoptFromBooking(
             user: user,
             accessToken: accessToken,
             refreshToken: refreshToken,
@@ -1025,9 +1030,9 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
   String _generateBookingReference() {
     final random = Random.secure();
     String block(int length) => List.generate(
-          length,
-          (_) => _referenceAlphabet[random.nextInt(_referenceAlphabet.length)],
-        ).join();
+      length,
+      (_) => _referenceAlphabet[random.nextInt(_referenceAlphabet.length)],
+    ).join();
     return 'BOK-${block(4)}-${block(8)}';
   }
 
@@ -1042,10 +1047,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
       // 4xx (except a gateway-style 408/429) means the request was rejected
       // before a booking could be created. Everything else may have reached
       // the server and pawaPay, so verify before telling the user it failed.
-      return code == 408 ||
-          code == 429 ||
-          code == null ||
-          code >= 500;
+      return code == 408 || code == 429 || code == null || code >= 500;
     }
     return false;
   }
@@ -1071,8 +1073,10 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
     });
     // Do not surface the raw create error as a failure: a 500/timeout here is
     // exactly the ambiguous case this flow is designed to resolve by polling.
-    debugPrint('[Booking] create response ambiguous ($createFailureMessage); '
-        'tracking $reference');
+    debugPrint(
+      '[Booking] create response ambiguous ($createFailureMessage); '
+      'tracking $reference',
+    );
     _listenForPayment(reference);
     _startPaymentPolling();
     _startPaymentVerificationTimer();
@@ -1227,15 +1231,12 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
     if (bookingId == null || bookingId.isEmpty) return;
     final result = await _repo.getBooking(bookingId);
     if (!mounted || !_paymentWaiting) return;
-    result.fold(
-      (_) {},
-      (booking) {
-        if (!_paymentBookingFound) {
-          setState(() => _paymentBookingFound = true);
-        }
-        _handlePaymentOutcomeFromBooking(booking);
-      },
-    );
+    result.fold((_) {}, (booking) {
+      if (!_paymentBookingFound) {
+        setState(() => _paymentBookingFound = true);
+      }
+      _handlePaymentOutcomeFromBooking(booking);
+    });
   }
 
   /// Routes a fetched [Booking] to its correct terminal state (paid or failed).
@@ -1305,9 +1306,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
           const {'paymentStatus': 'paid'},
         ),
       );
-      unawaited(
-        ref.read(badgeCountsProvider.notifier).refresh(),
-      );
+      unawaited(ref.read(badgeCountsProvider.notifier).refresh());
       ref
           .read(localNotificationStoreProvider)
           .add(
@@ -1379,8 +1378,9 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
         if (!mounted) return;
         // Keep polling only while we're still waiting on a terminal outcome.
         if (!_paymentWaiting) return;
-        final upperBound =
-            _paymentSlow ? _slowPaymentPollMs : _maxPaymentPollMs;
+        final upperBound = _paymentSlow
+            ? _slowPaymentPollMs
+            : _maxPaymentPollMs;
         _paymentPollIntervalMs = (_paymentPollIntervalMs * 2).clamp(
           _minPaymentPollMs,
           upperBound,
@@ -1635,7 +1635,8 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
   Widget _buildProfileChip() {
     final l10n = AppLocalizations.of(context);
     final session = ref.watch(sessionProvider);
-    final isLoggedIn = session != null ||
+    final isLoggedIn =
+        session != null ||
         _isLoggedIn ||
         ref.read(apiClientProvider).isAuthenticated;
 
@@ -1680,16 +1681,9 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
             value: 'logout',
             child: Row(
               children: [
-                Icon(
-                  Icons.logout_rounded,
-                  size: 18,
-                  color: AppColors.textSub,
-                ),
+                Icon(Icons.logout_rounded, size: 18, color: AppColors.textSub),
                 const SizedBox(width: AppSpacing.sm + 4),
-                Text(
-                  l10n.translate('logout'),
-                  style: AppTypography.bodyMedium,
-                ),
+                Text(l10n.translate('logout'), style: AppTypography.bodyMedium),
               ],
             ),
           ),
@@ -1697,11 +1691,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
           value: 'language',
           child: Row(
             children: [
-              Icon(
-                Icons.language_rounded,
-                size: 18,
-                color: AppColors.textSub,
-              ),
+              Icon(Icons.language_rounded, size: 18, color: AppColors.textSub),
               const SizedBox(width: AppSpacing.sm + 4),
               Text(
                 l10n.translate('change_language'),
@@ -1769,7 +1759,9 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
         ),
         title: Text(
           l10n.translate('logout'),
-          style: AppTypography.titleMedium.copyWith(fontWeight: FontWeight.w700),
+          style: AppTypography.titleMedium.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
         ),
         content: Text(
           l10n.translate('logout_confirm'),
@@ -2011,9 +2003,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
             final q = query.trim().toLowerCase();
             final filtered = q.isEmpty
                 ? baseFiltered
-                : baseFiltered
-                    .where((c) => baseLower[c]!.contains(q))
-                    .toList();
+                : baseFiltered.where((c) => baseLower[c]!.contains(q)).toList();
             final filteredGroups = <MapEntry<String, List<String>>>[];
             if (groups != null) {
               for (final entry in groups.entries) {
@@ -2875,7 +2865,6 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
   // Opens the travel-date calendar in the shared Katisha modal: a centred
   // panel fixed at 89% of the screen height, same as the destination picker.
   Future<void> _openDatePickerModal() async {
-    final l10n = AppLocalizations.of(context);
     // Never open on a month that has no bookable dates (late in the month the
     // 2-day notice pushes every date into the next month).
     if (_calendarMonth.isBefore(_minSelectableMonth)) {
@@ -2884,18 +2873,27 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
     await showKatishaModal<void>(
       context: context,
       builder: (ctx) {
-        return KatishaModal(
-          title: l10n.translate('travel_date'),
-          closeLabel: l10n.translate('close'),
-          bodyScrollable: false,
-          child: _buildCalendar(
-            onDatePicked: () {
-              Navigator.pop(ctx);
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted) _openTimePickerModal();
-              });
-            },
-          ),
+        // The calendar lives in its own route, so the screen's setState alone
+        // does not rebuild it. StatefulBuilder keeps the month arrows
+        // responsive while the parent still remembers the viewed month.
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final modalL10n = AppLocalizations.of(ctx);
+            return KatishaModal(
+              title: modalL10n.translate('travel_date'),
+              closeLabel: modalL10n.translate('close'),
+              bodyScrollable: false,
+              child: _buildCalendar(
+                onRebuild: () => setModalState(() {}),
+                onDatePicked: () {
+                  Navigator.pop(ctx);
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) _openTimePickerModal();
+                  });
+                },
+              ),
+            );
+          },
         );
       },
     );
@@ -2921,7 +2919,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
     );
   }
 
-  Widget _buildCalendar({VoidCallback? onDatePicked}) {
+  Widget _buildCalendar({VoidCallback? onDatePicked, VoidCallback? onRebuild}) {
     final l10n = AppLocalizations.of(context);
     final year = _calendarMonth.year;
     final month = _calendarMonth.month;
@@ -2970,9 +2968,12 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
             children: [
               IconButton(
                 onPressed: canGoBack
-                    ? () => setState(() {
-                        _calendarMonth = DateTime(year, month - 1);
-                      })
+                    ? () {
+                        setState(() {
+                          _calendarMonth = DateTime(year, month - 1);
+                        });
+                        onRebuild?.call();
+                      }
                     : null,
                 icon: const Icon(Icons.chevron_left, size: 20),
                 color: AppColors.textSub,
@@ -2985,9 +2986,12 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
               ),
               Text(_monthName(month), style: AppTypography.titleMedium),
               IconButton(
-                onPressed: () => setState(() {
-                  _calendarMonth = DateTime(year, month + 1);
-                }),
+                onPressed: () {
+                  setState(() {
+                    _calendarMonth = DateTime(year, month + 1);
+                  });
+                  onRebuild?.call();
+                },
                 icon: const Icon(Icons.chevron_right, size: 20),
                 color: AppColors.textSub,
                 padding: EdgeInsets.zero,
@@ -3737,9 +3741,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
         }
 
         return KatishaModal(
-          title: step == 0
-              ? 'Payment method'
-              : l10n.translate('pay_online'),
+          title: step == 0 ? 'Payment method' : l10n.translate('pay_online'),
           closeLabel: l10n.translate('close'),
           bodyScrollable: false,
           child: SingleChildScrollView(
@@ -4313,11 +4315,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                 height: 48,
                 // Arrow only: translated labels overflow this narrow button
                 // in longer locales, so the icon carries the action.
-                child: Icon(
-                  Icons.arrow_back,
-                  size: 20,
-                  color: AppColors.text,
-                ),
+                child: Icon(Icons.arrow_back, size: 20, color: AppColors.text),
               ),
             ),
           if (_currentStep > 0) const SizedBox(width: AppSpacing.md),
@@ -4608,10 +4606,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                       onPressed: _retryFromFailed,
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.white,
-                        side: BorderSide(
-                          color: AppColors.white,
-                          width: 1.5,
-                        ),
+                        side: BorderSide(color: AppColors.white, width: 1.5),
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(

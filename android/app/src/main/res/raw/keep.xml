@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Keep resources that are referenced only by name at runtime.
+
+  `flutter_local_notifications` resolves notification sounds via
+  `RawResourceAndroidNotificationSound('alarm_clock')` / `('notification')`.
+  Those sound names live in Dart string literals, so AAPT2's resource
+  shrinker (enabled by `isShrinkResources = true` in the release build type)
+  cannot see them and would strip the audio files. A stripped sound makes the
+  alarm silent or the notification fail to post. The drawable is referenced
+  from the manifest, but listing it here is harmless and prevents future
+  breakage.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/alarm_clock,@raw/notification,@drawable/ic_stat_katisha" />
