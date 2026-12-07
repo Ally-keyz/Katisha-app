@@ -21,12 +21,36 @@ class RouteAgency {
   final String? workingHours;
   final String? busLayout;
 
+  /// Curated reputation shown on agency cards, maintained from the admin
+  /// dashboard. Zero means "not rated yet" and hides the stars.
+  final double rating;
+  final int reviewCount;
+
+  /// Free-text note shown under the fare in the booking agency picker.
+  final String priceNote;
+
+  /// Onboard comfort tag keys (wifi, charging, water, …). Unknown keys are
+  /// ignored by the renderers so new amenities can be added server-side.
+  final List<String> amenities;
+
+  /// Draws the golden border/crown treatment on public agency surfaces.
+  final bool highlighted;
+
+  /// Existing promotion flag from the admin, kept for the star marker.
+  final bool featured;
+
   const RouteAgency({
     required this.id,
     required this.name,
     this.logo,
     this.workingHours,
     this.busLayout,
+    this.rating = 0,
+    this.reviewCount = 0,
+    this.priceNote = '',
+    this.amenities = const [],
+    this.highlighted = false,
+    this.featured = false,
   });
 
   factory RouteAgency.fromJson(Map<String, dynamic> json) {
@@ -36,16 +60,32 @@ class RouteAgency {
       logo: json['logo'] as String?,
       workingHours: json['workingHours'] as String?,
       busLayout: json['busLayout'] as String?,
+      rating: (json['rating'] as num?)?.toDouble() ?? 0,
+      reviewCount: (json['reviewCount'] as num?)?.toInt() ?? 0,
+      priceNote: json['priceNote'] as String? ?? '',
+      amenities:
+          (json['amenities'] as List<dynamic>?)
+              ?.map((a) => a as String)
+              .toList() ??
+          const [],
+      highlighted: json['highlighted'] as bool? ?? false,
+      featured: json['featured'] as bool? ?? false,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        '_id': id,
-        'name': name,
-        'logo': logo,
-        'workingHours': workingHours,
-        'busLayout': busLayout,
-      };
+    '_id': id,
+    'name': name,
+    'logo': logo,
+    'workingHours': workingHours,
+    'busLayout': busLayout,
+    'rating': rating,
+    'reviewCount': reviewCount,
+    'priceNote': priceNote,
+    'amenities': amenities,
+    'highlighted': highlighted,
+    'featured': featured,
+  };
 }
 
 class RouteModel {
@@ -112,20 +152,24 @@ class RouteModel {
           ? DateTime.tryParse(json['promotionEndsAt'] as String)
           : null,
       promotionLabel: json['promotionLabel'] as String?,
-      stops: (json['stops'] as List<dynamic>?)
+      stops:
+          (json['stops'] as List<dynamic>?)
               ?.map((s) => RouteStop.fromJson(s as Map<String, dynamic>))
               .toList() ??
           [],
-      provinces: (json['provinces'] as List<dynamic>?)
+      provinces:
+          (json['provinces'] as List<dynamic>?)
               ?.map((p) => p as String)
               .toList() ??
           [],
-      countries: (json['countries'] as List<dynamic>?)
+      countries:
+          (json['countries'] as List<dynamic>?)
               ?.map((c) => c as String)
               .toList() ??
           [],
       estimatedDuration: json['estimatedDuration'] as String?,
-      departureTimes: (json['departureTimes'] as List<dynamic>?)
+      departureTimes:
+          (json['departureTimes'] as List<dynamic>?)
               ?.map((t) => t as String)
               .toList() ??
           [],
@@ -134,22 +178,22 @@ class RouteModel {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'agency': agency.toJson(),
-        'type': type,
-        'origin': origin,
-        'destination': destination,
-        'price': price,
-        'effectivePrice': effectivePrice,
-        'originalPrice': originalPrice,
-        'promotionActive': promotionActive,
-        'promotionEndsAt': promotionEndsAt?.toIso8601String(),
-        'promotionLabel': promotionLabel,
-        'stops': stops.map((s) => s.toJson()).toList(),
-        'provinces': provinces,
-        'countries': countries,
-        'estimatedDuration': estimatedDuration,
-        'departureTimes': departureTimes,
-        'status': status,
-      };
+    'id': id,
+    'agency': agency.toJson(),
+    'type': type,
+    'origin': origin,
+    'destination': destination,
+    'price': price,
+    'effectivePrice': effectivePrice,
+    'originalPrice': originalPrice,
+    'promotionActive': promotionActive,
+    'promotionEndsAt': promotionEndsAt?.toIso8601String(),
+    'promotionLabel': promotionLabel,
+    'stops': stops.map((s) => s.toJson()).toList(),
+    'provinces': provinces,
+    'countries': countries,
+    'estimatedDuration': estimatedDuration,
+    'departureTimes': departureTimes,
+    'status': status,
+  };
 }

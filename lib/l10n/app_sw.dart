@@ -212,6 +212,17 @@ class AppSw {
     'no_routes_subtitle': 'Jaribu miji mingine au rudi tena baadaye',
     'select_button': 'Chagua',
     'service_fee_label': 'ada ya huduma',
+    'agency_highlighted': 'Imeangaziwa',
+    'amenity_wifi': 'Wi-Fi bure',
+    'amenity_clean': 'Banda safi',
+    'amenity_charging': 'Kuchaji simu',
+    'amenity_water': 'Maji ya chupa',
+    'amenity_ac': 'Kiyoyozi',
+    'amenity_tv': 'Televisheni ya burudani',
+    'amenity_reclining': 'Viti vinavyoinama',
+    'amenity_toilet': 'Choo ndani ya basi',
+    'amenity_refreshments': 'Vitafunio',
+    'amenity_luggage': 'Msaada wa mizigo',
 
     // ── Schedule ───────────────────────────────────
     'pick_date_time': 'Chagua tarehe na muda wa kuondoka',

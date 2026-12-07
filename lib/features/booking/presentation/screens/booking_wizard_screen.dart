@@ -19,6 +19,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/cloth_texture.dart';
+import '../../../../core/widgets/agency_details.dart';
 import '../../../../core/widgets/city_autocomplete_field.dart' show cityOptions;
 import '../../../../core/widgets/cloth_button.dart';
 import '../../../../core/widgets/katisha_modal.dart';
@@ -2413,15 +2414,19 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
     final originalTotal = originalPrice > 0
         ? _quoteTotal(originalPrice)
         : total;
-    final name = route.agency.name;
+    final agency = route.agency as RouteAgency;
+    final name = agency.name;
+    final highlighted = agency.highlighted;
+    final priceNote = agency.priceNote.trim();
 
     return InkWell(
+      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
       onTap: () {
         setState(() {
           _selectedRoute = route;
           _selectedPickupPoint = null;
         });
-        _fetchAgencyWorkingHours(route.agency.id);
+        _fetchAgencyWorkingHours(agency.id);
         // No intermediate pickup points to choose: move straight on.
         final hasPickupStops = route.stops.any(
           (s) =>
@@ -2436,10 +2441,33 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
         }
       },
       child: Container(
-        color: isSelected ? AppColors.primaryLight : null,
+        margin: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: 2,
+        ),
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
           vertical: AppSpacing.md,
+        ),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? AppColors.primaryLight
+              : highlighted
+              ? AppColors.goldSoft.withValues(alpha: 0.4)
+              : null,
+          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+          border: highlighted
+              ? Border.all(color: AppColors.gold, width: 2)
+              : null,
+          boxShadow: highlighted
+              ? [
+                  BoxShadow(
+                    color: AppColors.gold.withValues(alpha: 0.35),
+                    blurRadius: 10,
+                    spreadRadius: 1,
+                  ),
+                ]
+              : null,
         ),
         child: Row(
           children: [
@@ -2490,6 +2518,17 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                           ),
                         ),
                       ],
+                      if (highlighted) ...[
+                        const SizedBox(width: 4),
+                        const Padding(
+                          padding: EdgeInsets.only(top: 1),
+                          child: Icon(
+                            Icons.workspace_premium_rounded,
+                            size: 14,
+                            color: AppColors.goldDark,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 2),
@@ -2502,44 +2541,84 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  if (agency.rating > 0) ...[
+                    const SizedBox(height: 4),
+                    AgencyRating(
+                      rating: agency.rating,
+                      reviewCount: agency.reviewCount,
+                      starSize: 12,
+                    ),
+                  ],
+                  if (agency.amenities.isNotEmpty) ...[
+                    const SizedBox(height: 5),
+                    AgencyAmenityChips(
+                      amenities: agency.amenities,
+                      limit: 4,
+                      compact: true,
+                    ),
+                  ],
                 ],
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                if (hasPromo) ...[
-                  Text(
-                    '${_formatAmount(originalTotal)} RWF',
-                    style: AppTypography.labelSmall.copyWith(
-                      color: AppColors.textMuted,
-                      decoration: TextDecoration.lineThrough,
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 150),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (hasPromo)
+                    Text(
+                      '${_formatAmount(originalTotal)} RWF',
+                      style: AppTypography.labelSmall.copyWith(
+                        color: AppColors.textMuted,
+                        decoration: TextDecoration.lineThrough,
+                      ),
                     ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Transform.rotate(
+                        angle: 200 * pi / 180,
+                        child: Icon(
+                          Icons.sell_rounded,
+                          size: 15,
+                          color: AppColors.error,
+                        ),
+                      ),
+                      const SizedBox(width: 3),
+                      Text(
+                        '${_formatAmount(total)} RWF',
+                        style: AppTypography.titleSmall.copyWith(
+                          color: hasPromo ? AppColors.error : AppColors.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(
-                    '${_formatAmount(total)} RWF',
-                    style: AppTypography.titleSmall.copyWith(
-                      color: AppColors.error,
-                      fontWeight: FontWeight.w700,
+                  if (hasPromo)
+                    Text(
+                      l10n.translate('on_promotion'),
+                      style: AppTypography.labelSmall.copyWith(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  Text(
-                    l10n.translate('on_promotion'),
-                    style: AppTypography.labelSmall.copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w600,
+                  if (priceNote.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      priceNote,
+                      textAlign: TextAlign.end,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.labelSmall.copyWith(
+                        color: AppColors.goldDark,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                ] else
-                  Text(
-                    '${_formatAmount(total)} RWF',
-                    style: AppTypography.titleSmall.copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-              ],
+                  ],
+                ],
+              ),
             ),
             if (isSelected) ...[
               const SizedBox(width: AppSpacing.sm),

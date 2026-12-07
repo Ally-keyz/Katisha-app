@@ -209,6 +209,17 @@ class AppEn {
     'no_routes_subtitle': 'Try different cities or check back later',
     'select_button': 'Select',
     'service_fee_label': 'service fee',
+    'agency_highlighted': 'Highlighted',
+    'amenity_wifi': 'Free Wi-Fi',
+    'amenity_clean': 'Clean cabin',
+    'amenity_charging': 'Phone charging',
+    'amenity_water': 'Bottled water',
+    'amenity_ac': 'Air conditioning',
+    'amenity_tv': 'Entertainment TV',
+    'amenity_reclining': 'Reclining seats',
+    'amenity_toilet': 'Onboard toilet',
+    'amenity_refreshments': 'Refreshments',
+    'amenity_luggage': 'Luggage help',
 
     // ── Schedule ───────────────────────────────────
     'pick_date_time': 'Pick a date and departure time',

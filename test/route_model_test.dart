@@ -100,6 +100,53 @@ void main() {
       expect(route.hasPromotion, isFalse);
     });
 
+    test('reads agency rating, amenities and highlight fields', () {
+      final route = RouteModel.fromJson({
+        'id': 'r1',
+        'type': 'east_africa',
+        'origin': 'Kigali',
+        'destination': 'Musanze',
+        'price': 5000,
+        'status': 'active',
+        'agency': {
+          '_id': 'a1',
+          'name': 'Volcano',
+          'rating': 4.6,
+          'reviewCount': 128,
+          'priceNote': 'Direct bus · Free water',
+          'amenities': ['wifi', 'charging', 'water'],
+          'highlighted': true,
+          'featured': true,
+        },
+      });
+
+      expect(route.agency.rating, 4.6);
+      expect(route.agency.reviewCount, 128);
+      expect(route.agency.priceNote, 'Direct bus · Free water');
+      expect(route.agency.amenities, ['wifi', 'charging', 'water']);
+      expect(route.agency.highlighted, isTrue);
+      expect(route.agency.featured, isTrue);
+    });
+
+    test('round-trips agency highlight fields through toJson', () {
+      const agency = RouteAgency(
+        id: 'a1',
+        name: 'Volcano',
+        rating: 4.6,
+        reviewCount: 128,
+        priceNote: 'Direct bus',
+        amenities: ['wifi'],
+        highlighted: true,
+      );
+
+      final json = agency.toJson();
+      expect(json['rating'], 4.6);
+      expect(json['reviewCount'], 128);
+      expect(json['priceNote'], 'Direct bus');
+      expect(json['amenities'], ['wifi']);
+      expect(json['highlighted'], isTrue);
+    });
+
     test('round-trips promotion fields through toJson', () {
       final json = _route(
         originalPrice: 9000,

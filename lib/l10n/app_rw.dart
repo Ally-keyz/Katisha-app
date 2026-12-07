@@ -228,6 +228,17 @@ class AppRw {
     'no_routes_subtitle': 'Gerageza imidugudu itandukanye cyangwa ongera ugerageze',
     'select_button': 'Hitamo',
     'service_fee_label': 'service',
+    'agency_highlighted': 'Yagaragajwe',
+    'amenity_wifi': 'Wi-Fi ku buntu',
+    'amenity_clean': 'Imbere isukuye',
+    'amenity_charging': 'Gucomeka telefone',
+    'amenity_water': 'Amazi mu chupa',
+    'amenity_ac': 'Ikirere gikonje',
+    'amenity_tv': 'Televiziyo mu modoka',
+    'amenity_reclining': 'Intebe zinyeganyega',
+    'amenity_toilet': 'Ubwiherero mu modoka',
+    'amenity_refreshments': 'Ibiryo byoroheje',
+    'amenity_luggage': 'Gufasha mu mizigo',
 
     // ── Schedule ───────────────────────────────────
     'pick_date_time': 'Hitamo itariki n\'isaha yo guhaguruka',

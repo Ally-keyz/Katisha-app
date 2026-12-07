@@ -1,3 +1,5 @@
+import 'dart:math' show pi;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +9,7 @@ import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/agency_details.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/models/route_model.dart';
 import '../../data/booking_repository.dart';
@@ -83,10 +86,10 @@ class _RouteSearchResultsScreenState
   String _formatDate(DateTime date) => _displayDateFormat.format(date);
 
   void _navigateToBook(RouteModel route) {
-    context.push('/book', extra: {
-      'route': route,
-      'date': _isoDateFormat.format(_selectedDate),
-    });
+    context.push(
+      '/book',
+      extra: {'route': route, 'date': _isoDateFormat.format(_selectedDate)},
+    );
   }
 
   @override
@@ -111,10 +114,7 @@ class _RouteSearchResultsScreenState
         centerTitle: true,
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Container(
-            height: 1,
-            color: AppColors.border,
-          ),
+          child: Container(height: 1, color: AppColors.border),
         ),
       ),
       body: Column(
@@ -144,7 +144,9 @@ class _RouteSearchResultsScreenState
             const SizedBox(height: AppSpacing.md),
             Text(
               l10n.translate('loading'),
-              style: AppTypography.bodyMedium.copyWith(color: AppColors.textSub),
+              style: AppTypography.bodyMedium.copyWith(
+                color: AppColors.textSub,
+              ),
             ),
           ],
         ),
@@ -152,16 +154,11 @@ class _RouteSearchResultsScreenState
     }
 
     if (_error != null) {
-      return _ErrorState(
-        message: _error!,
-        onRetry: _searchRoutes,
-      );
+      return _ErrorState(message: _error!, onRetry: _searchRoutes);
     }
 
     if (_routes.isEmpty) {
-      return _EmptyState(
-        message: l10n.translate('no_routes_found'),
-      );
+      return _EmptyState(message: l10n.translate('no_routes_found'));
     }
 
     return ListView.separated(
@@ -207,9 +204,7 @@ class _SearchSummaryBar extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        border: Border(
-          bottom: BorderSide(color: AppColors.border, width: 1),
-        ),
+        border: Border(bottom: BorderSide(color: AppColors.border, width: 1)),
       ),
       child: Row(
         children: [
@@ -251,7 +246,9 @@ class _SearchSummaryBar extends StatelessWidget {
             ),
             child: Text(
               formattedDate,
-              style: AppTypography.labelSmall.copyWith(color: AppColors.primary),
+              style: AppTypography.labelSmall.copyWith(
+                color: AppColors.primary,
+              ),
             ),
           ),
         ],
@@ -280,13 +277,24 @@ class _RouteCard extends StatelessWidget {
     final routePrice = route.routePrice;
     final hasPromo = route.hasPromotion;
     final originalPrice = route.originalPrice ?? routePrice;
+    final agency = route.agency;
+    final highlighted = agency.highlighted;
+    final priceNote = agency.priceNote.trim();
 
     return Container(
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-        border: Border.all(color: AppColors.border),
+        border: highlighted
+            ? Border.all(color: AppColors.gold, width: 2)
+            : Border.all(color: AppColors.border),
         boxShadow: [
+          if (highlighted)
+            BoxShadow(
+              color: AppColors.gold.withValues(alpha: 0.35),
+              blurRadius: 12,
+              spreadRadius: 1,
+            ),
           BoxShadow(
             color: AppColors.text.withValues(alpha: 0.04),
             blurRadius: 8,
@@ -301,37 +309,63 @@ class _RouteCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryLight,
-                    borderRadius:
-                        BorderRadius.circular(AppSpacing.radiusFull),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        route.agency.name,
-                        style: AppTypography.labelSmall.copyWith(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: highlighted
+                          ? AppColors.goldSoft
+                          : AppColors.primaryLight,
+                      borderRadius: BorderRadius.circular(
+                        AppSpacing.radiusFull,
                       ),
-                      if (hasPromo) ...[
-                        const SizedBox(width: 3),
-                        const Icon(
-                          Icons.star,
-                          size: 11,
-                          color: Color(0xFFF59E0B),
+                      border: highlighted
+                          ? Border.all(color: AppColors.gold)
+                          : null,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (highlighted) ...[
+                          const Icon(
+                            Icons.workspace_premium_rounded,
+                            size: 11,
+                            color: AppColors.goldDark,
+                          ),
+                          const SizedBox(width: 3),
+                        ],
+                        Flexible(
+                          child: Text(
+                            agency.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.labelSmall.copyWith(
+                              color: highlighted
+                                  ? AppColors.goldDark
+                                  : AppColors.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
+                        if (hasPromo) ...[
+                          const SizedBox(width: 3),
+                          const Icon(
+                            Icons.star,
+                            size: 11,
+                            color: Color(0xFFF59E0B),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
+                if (highlighted) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  const AgencyHighlightBadge(),
+                ],
                 const Spacer(),
                 if (route.estimatedDuration != null)
                   Row(
@@ -345,8 +379,9 @@ class _RouteCard extends StatelessWidget {
                       const SizedBox(width: AppSpacing.xs),
                       Text(
                         route.estimatedDuration!,
-                        style: AppTypography.bodySmall
-                            .copyWith(color: AppColors.textSub),
+                        style: AppTypography.bodySmall.copyWith(
+                          color: AppColors.textSub,
+                        ),
                       ),
                     ],
                   ),
@@ -397,8 +432,9 @@ class _RouteCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       route.stops.map((s) => s.name).join(' · '),
-                      style: AppTypography.bodySmall
-                          .copyWith(color: AppColors.textMuted),
+                      style: AppTypography.bodySmall.copyWith(
+                        color: AppColors.textMuted,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -406,11 +442,30 @@ class _RouteCard extends StatelessWidget {
                 ],
               ),
             ],
+            if (agency.rating > 0 || agency.amenities.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (agency.rating > 0)
+                    AgencyRating(
+                      rating: agency.rating,
+                      reviewCount: agency.reviewCount,
+                      starSize: 12,
+                    ),
+                  if (agency.amenities.isNotEmpty)
+                    AgencyAmenityChips(
+                      amenities: agency.amenities,
+                      limit: 4,
+                      compact: true,
+                    ),
+                ],
+              ),
+            ],
             const SizedBox(height: AppSpacing.md),
-            Container(
-              height: 1,
-              color: AppColors.border,
-            ),
+            Container(height: 1, color: AppColors.border),
             const SizedBox(height: AppSpacing.sm),
             Row(
               children: [
@@ -420,6 +475,15 @@ class _RouteCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
+                        Transform.rotate(
+                          angle: 200 * pi / 180,
+                          child: const Icon(
+                            Icons.sell_rounded,
+                            size: 17,
+                            color: AppColors.error,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
                         Text(
                           '${_moneyFormat.format(routePrice)} RWF',
                           style: AppTypography.titleLarge.copyWith(
@@ -442,11 +506,23 @@ class _RouteCard extends StatelessWidget {
                     ),
                     if (hasPromo)
                       Text(
-                        AppLocalizations.of(context)
-                            .translate('on_promotion'),
+                        AppLocalizations.of(context).translate('on_promotion'),
                         style: AppTypography.labelSmall.copyWith(
                           color: AppColors.primary,
                           fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    if (priceNote.isNotEmpty)
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 170),
+                        child: Text(
+                          priceNote,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.labelSmall.copyWith(
+                            color: AppColors.goldDark,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                   ],
@@ -464,8 +540,7 @@ class _RouteCard extends StatelessWidget {
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     shape: RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.circular(AppSpacing.radiusMd),
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
                     ),
                     textStyle: AppTypography.buttonMedium,
                   ),

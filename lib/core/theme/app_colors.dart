@@ -25,6 +25,12 @@ abstract final class AppColors {
   // ── Borders ──────────────────────────────────
   static const Color border = Color(0xFFE2E8F0);
 
+  // ── Golden highlight ─────────────────────────
+  // Mirrors the web tokens used on highlighted agencies.
+  static const Color gold = Color(0xFFD4AF37);
+  static const Color goldDark = Color(0xFFA67C00);
+  static const Color goldSoft = Color(0xFFFBF4DE);
+
   // ── Semantic ─────────────────────────────────
   static const Color error = Color(0xFFDC2626);
   static const Color errorBg = Color(0xFFFEF2F2);

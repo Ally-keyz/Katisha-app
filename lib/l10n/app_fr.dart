@@ -212,6 +212,17 @@ class AppFr {
     'no_routes_subtitle': 'Essayez d\'autres villes ou revenez plus tard',
     'select_button': 'Sélectionner',
     'service_fee_label': 'frais de service',
+    'agency_highlighted': 'Mise en avant',
+    'amenity_wifi': 'Wi-Fi gratuit',
+    'amenity_clean': 'Cabine propre',
+    'amenity_charging': 'Recharge de téléphone',
+    'amenity_water': 'Eau en bouteille',
+    'amenity_ac': 'Climatisation',
+    'amenity_tv': 'Télévision à bord',
+    'amenity_reclining': 'Sièges inclinables',
+    'amenity_toilet': 'Toilettes à bord',
+    'amenity_refreshments': 'Rafraîchissements',
+    'amenity_luggage': 'Aide aux bagages',
 
     // ── Schedule ───────────────────────────────────
     'pick_date_time': 'Choisissez une date et heure de départ',
