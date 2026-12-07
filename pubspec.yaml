@@ -1,7 +1,7 @@
 name: katisha
 description: "Katisha - Bus Ticket Booking Mobile Application"
 publish_to: 'none'
-version: 1.0.2+23
+version: 1.0.4+25
 
 environment:
   sdk: ^3.10.4
