@@ -3346,8 +3346,17 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
 
   // ── Step 3: Seats ──
 
+  // -- Step 3: Seats --
   Widget _buildSeatsStep() {
     final l10n = AppLocalizations.of(context);
+    final effectivePrice =
+        _selectedRoute?.effectivePrice ?? _selectedRoute?.price ?? 0;
+    final fareTotal = effectivePrice * _seatCount;
+    final quote = _quote(fareTotal);
+    final total = quote?.totalPrice ?? 0;
+    final discount = quote?.discount ?? 0;
+    final before = quote?.totalBeforeDiscount ?? 0;
+
     return Column(
       key: const ValueKey('step-seats'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -3376,6 +3385,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                   borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
                 ),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     _buildSeatButton(
@@ -3386,10 +3396,10 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                     ),
                     const SizedBox(width: AppSpacing.xl),
                     Text(
-                      '$_seatCount',
+                      '',
                       style: AppTypography.headlineLarge.copyWith(
-                        fontSize: 48,
-                        fontWeight: FontWeight.w900,
+                        fontSize: 40,
+                        fontWeight: FontWeight.w800,
                         color: AppColors.primary,
                       ),
                     ),
@@ -3405,263 +3415,61 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
               ),
               const SizedBox(height: AppSpacing.md),
               Text(
-                _seatCount == 1
-                    ? l10n.translate('1_seat_selected')
-                    : l10n
-                          .translate('n_seats_selected')
-                          .replaceAll('%d', '$_seatCount'),
+                ' ' + (_seatCount == 1 ? 'seat' : 'seats'),
                 style: AppTypography.bodyMedium.copyWith(
                   color: AppColors.textSub,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSeatButton({required IconData icon, VoidCallback? onPressed}) {
-    return GestureDetector(
-      onTap: onPressed,
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: onPressed != null ? AppColors.white : AppColors.surface,
-          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-          border: Border.all(
-            color: onPressed != null
-                ? AppColors.border
-                : AppColors.border.withValues(alpha: 0.5),
-            width: 2,
-          ),
-        ),
-        child: Icon(
-          icon,
-          size: 20,
-          color: onPressed != null ? AppColors.text : AppColors.textMuted,
-        ),
-      ),
-    );
-  }
-
-  // ── Step 4: Payment ──
-
-  /// Loads pawaPay's active countries/providers and preselects the traveller's
-  /// country: their profile phone first, then the phone's region, then the
-  /// server's fallback (Rwanda). Users can change the country in the sheet.
-  Future<void> _loadPaymentOptions() async {
-    if (_loadingPaymentOptions) return;
-    if (_paymentOptions != null && _paymentCountry != null) return;
-
-    setState(() {
-      _loadingPaymentOptions = true;
-      _paymentOptionsError = null;
-    });
-
-    final result = await _repo.getPaymentOptions(
-      phone: ref.read(sessionProvider)?.phone,
-      country: _deviceLocation?.countryIso2 ?? _deviceCountryIso2(),
-    );
-    if (!mounted) return;
-
-    result.fold(
-      (failure) => setState(() {
-        _loadingPaymentOptions = false;
-        _paymentOptionsError = failure.message;
-      }),
-      (options) {
-        final country =
-            options.countryByCode(options.detectedCountry) ??
-            options.defaultCountry;
-        setState(() {
-          _paymentOptions = options;
-          _loadingPaymentOptions = false;
-          _paymentOptionsError = null;
-          _paymentCountry = country;
-          _paymentProvider = country != null && country.providers.isNotEmpty
-              ? country.providers.first
-              : null;
-          _paymentMethod = _paymentProvider?.method ?? 'mom';
-        });
-      },
-    );
-  }
-
-  /// Region part of the device locale (e.g. `en_RW` → `RW`).
-  String? _deviceCountryIso2() {
-    try {
-      final match = RegExp(
-        r'[_-]([A-Za-z]{2})$',
-      ).firstMatch(Platform.localeName);
-      return match?.group(1)?.toUpperCase();
-    } catch (_) {
-      return null;
-    }
-  }
-
-  void _selectPaymentCountry(PaymentCountryOption country) {
-    setState(() {
-      _paymentCountryTouched = true;
-      _paymentCountry = country;
-      _paymentProvider = country.providers.isNotEmpty
-          ? country.providers.first
-          : null;
-      _paymentMethod = _paymentProvider?.method ?? 'mom';
-      // The old number belongs to the previous country's prefix.
-      _phoneController.clear();
-    });
-  }
-
-  void _selectPaymentProvider(PaymentProviderOption provider) {
-    setState(() {
-      _paymentProvider = provider;
-      _paymentMethod = provider.method;
-    });
-  }
-
-  String get _paymentCurrency =>
-      _paymentProvider?.currency ?? _paymentCountry?.currency ?? 'RWF';
-
-  /// The RWF total converted to the selected provider's currency, using the
-  /// same rates the server charges with.
-  int _localAmount(int amountRwf) {
-    final options = _paymentOptions;
-    if (options == null) return amountRwf;
-    return options.convert(amountRwf, _paymentCurrency);
-  }
-
-  /// The deterministic all-in RWF price for [fareTotal], mirroring the web's
-  /// `ticketQuote` (ticket + 3.5% service fee + processing fee, grossed up for
-  /// the deposit fee). The payout network is always MTN, matching the web.
-  int _quoteTotal(int fareTotal) {
-    if (fareTotal <= 0) return 0;
-    return ticketQuote(
-      ticketPrice: fareTotal,
-      depositMno: _paymentMethod,
-      payoutMno: 'MTN',
-    ).totalPrice;
-  }
-
-  Widget _buildPaymentStep() {
-    final l10n = AppLocalizations.of(context);
-    final effectivePrice =
-        _selectedRoute?.effectivePrice ?? _selectedRoute?.price ?? 0;
-    final fareTotal = effectivePrice * _seatCount;
-    final onlineTotal = _quoteTotal(fareTotal);
-    final currency = _paymentCurrency;
-    final localTotal = _localAmount(onlineTotal);
-
-    return Column(
-      key: const ValueKey('step-payment'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: AppSpacing.lg),
-        Row(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: AppColors.primaryLight,
-                borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-              ),
-              child: const Icon(
-                Icons.credit_card_outlined,
-                color: AppColors.primary,
-                size: 24,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Text(
-              l10n.translate('title_payment'),
-              style: AppTypography.headlineLarge,
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.xxl),
-
-        // Amount display
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: BoxDecoration(
-            color: AppColors.white,
-            borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(
-            children: [
-              Text(
-                '${_formatAmount(localTotal)} $currency',
-                style: AppTypography.headlineLarge.copyWith(
-                  color: AppColors.primary,
-                  fontSize: 32,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                '$_seatCount ${_seatCount == 1 ? 'seat' : 'seats'}  •  ${_selectedRoute?.origin ?? ''} → ${_selectedRoute?.destination ?? ''}',
-                style: AppTypography.bodySmall.copyWith(
-                  color: AppColors.textSub,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              if (currency != 'RWF')
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    '≈ ${_formatAmount(onlineTotal)} RWF',
-                    style: AppTypography.bodySmall.copyWith(
-                      color: AppColors.textMuted,
-                    ),
+              if (total > 0) ...[
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  ' RWF',
+                  style: AppTypography.headlineMedium.copyWith(
+                    color: AppColors.text,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-              if (_paymentCountry != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    '${_paymentCountry!.flagEmoji}  ${_paymentCountry!.name}',
-                    style: AppTypography.labelSmall.copyWith(
-                      color: AppColors.textSub,
+                if (discount > 0) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppColors.success.withOpacity(0.08),
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                      border: Border.all(color: AppColors.success.withOpacity(0.2)),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          'Group discount applied: - RWF',
+                          style: AppTypography.bodySmall.copyWith(
+                            color: AppColors.success,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Was  RWF  ?  You save 5% for booking  tickets',
+                          style: AppTypography.labelSmall.copyWith(
+                            color: AppColors.success,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
                     ),
                   ),
-                ),
-              if (_loadingPaymentOptions)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    'Checking payment options…',
+                ] else if (_seatCount <= 2) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Book 3+ tickets to get a 5% group discount',
                     style: AppTypography.labelSmall.copyWith(
                       color: AppColors.textMuted,
                     ),
+                    textAlign: TextAlign.center,
                   ),
-                ),
-              if (_paymentOptionsError != null && !_loadingPaymentOptions)
-                TextButton(
-                  onPressed: _loadPaymentOptions,
-                  child: Text(
-                    'Payment options unavailable — retry',
-                    style: AppTypography.labelSmall.copyWith(
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ),
-              const Divider(height: AppSpacing.xl),
-              if (currency != 'RWF') ...[
-                _buildSummaryRow(
-                  '${l10n.translate('total')} (RWF)',
-                  '${_formatAmount(onlineTotal)} RWF',
-                ),
-                const SizedBox(height: AppSpacing.xs),
+                ],
               ],
-              _buildSummaryRow(
-                l10n.translate('total'),
-                '${_formatAmount(localTotal)} $currency',
-                isBold: true,
-              ),
             ],
           ),
         ),
