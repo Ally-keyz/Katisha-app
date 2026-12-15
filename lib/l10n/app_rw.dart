@@ -129,6 +129,7 @@ class AppRw {
     'electronic_ticket': 'Itike Y\'Electonic',
     'ticket_number': 'Inomero y\'Itike',
     'download_ticket': 'Download Itike yawe',
+    'download_receipt': 'Kurura inyemezabwishyu',
     'share_ticket': 'Share Itike yawe',
 
     // ── Departure Management ───────────────────
@@ -292,8 +293,13 @@ class AppRw {
     'fare': 'Igiciro',
     'payment_fee': 'Ishoro ry\'Ubwishyu',
     'total': 'Yose',
+    'amount_to_pay': 'Amafaranga yo kwishyura',
     'pay_online': 'Ishyura Byoroshye',
     'pay_online_desc': 'Kwishyura byihuse ukoresheje numero yawe ya momo',
+    'how_to_pay': 'Washaka kwishyura gute?',
+    'pay_cash_at_station': 'Kwishyura amafaranga ugeze muri gare',
+    'pay_cash_at_station_desc': 'Fata itike wishyure ugeze muri gare.',
+    'cash_at_station_confirmation': 'Icyicaro cyawe cyatubikiwe. Ishyura amafaranga ugeze muri gare mbere y uguhaguruka.',
     'your_name': 'IZINA RYAWÉ',
     'payment_phone_label': 'NOMERO YA TELEFONI YO KWISHYURA',
     'account_auto_created': 'Konti yawe izaremwa otomatike',

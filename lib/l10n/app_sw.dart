@@ -107,6 +107,7 @@ class AppSw {
 
     // ── Ticket ─────────────────────────────────
     'download_ticket': 'Pakua Tiketi',
+    'download_receipt': 'Pakua risiti',
     'share_ticket': 'Shiriki Tiketi',
 
     // ── Departure Management ───────────────────
@@ -288,8 +289,13 @@ class AppSw {
     'fare': 'Bei',
     'payment_fee': 'Ada ya Malipo',
     'total': 'Jumla',
+    'amount_to_pay': 'Kiasi cha kulipa',
     'pay_online': 'Lipa Mtandaoni',
     'pay_online_desc': 'Uthibitisho wa haraka · Ada ya malipo ya ziada inatumika',
+    'how_to_pay': 'Ungependa kulipa vipi?',
+    'pay_cash_at_station': 'Lipa pesa taslimu kituoni',
+    'pay_cash_at_station_desc': 'Weka nafasi sasa na lipa pesa taslimu unapofika. Hakuna malipo mtandaoni.',
+    'cash_at_station_confirmation': 'Nafasi yako imehifadhiwa. Lipa pesa taslimu kituoni kabla ya kuondoka.',
     'your_name': 'JINA LAKO',
     'payment_phone_label': 'NAMBARI YA SIMU YA MALIPO',
     'account_auto_created': 'Akaunti yako itaundwa kiotomatiki',

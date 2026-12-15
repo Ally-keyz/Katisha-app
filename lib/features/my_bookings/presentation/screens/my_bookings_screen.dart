@@ -94,10 +94,12 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen> {
 
   /// Paid tickets are visible straight away: confirmed bookings show the
   /// system receipt while the agent prepares the physical ticket, and issued
-  /// bookings show the ticket/proof.
+  /// bookings show the ticket/proof. Confirmed cash-at-station reservations
+  /// remain "pending" until paid at the station but must appear in My Trips too.
   bool _isTicketVisible(Booking b) {
     if (b.status != 'issued' && b.status != 'confirmed') return false;
-    return b.status == 'issued' || b.paymentStatus == 'paid';
+    if (b.status == 'issued' || b.paymentStatus == 'paid') return true;
+    return b.paymentChannel == 'cash_at_station' && b.paymentStatus == 'pending';
   }
 
   /// Requests the next page once the user is within [_loadMoreThreshold] pixels
@@ -285,6 +287,7 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen> {
       'paymentCountry': booking.paymentCountry,
       'paymentCurrency': booking.paymentCurrency,
       'paymentAmount': booking.paymentAmount,
+      'paymentChannel': booking.paymentChannel,
       'fxRate': booking.fxRate,
       'ticketImage': booking.ticketImage,
       'receiptImage': booking.receiptImage,

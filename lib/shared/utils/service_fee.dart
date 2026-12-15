@@ -61,6 +61,9 @@ const double _airtelPayoutFixed = 0;
 const int groupDiscountMinSeats = 3;
 const double groupDiscountRate = 0.05;
 
+/// Extra fee (RWF) added when a seat is reserved and paid in cash at the station.
+const int cashReservationFee = 1000;
+
 /// Service fee = 3.5% of the ticket value, rounded half up.
 int serviceFeeFor(num ticketPrice) => roundHalfUp(ticketPrice * _serviceFeeRate);
 

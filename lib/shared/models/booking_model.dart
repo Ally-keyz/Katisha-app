@@ -106,6 +106,7 @@ class Booking {
   final int payAmount;
   final String status;
   final String paymentStatus;
+  final String? paymentChannel;
   final String? paymentMethod;
   final String? paymentProvider;
   final String? paymentCountry;
@@ -152,6 +153,7 @@ class Booking {
     this.payAmount = 0,
     this.status = 'pending',
     this.paymentStatus = 'pending',
+    this.paymentChannel,
     this.paymentMethod,
     this.paymentProvider,
     this.paymentCountry,
@@ -209,6 +211,7 @@ class Booking {
       payAmount: json['payAmount'] as int? ?? 0,
       status: json['status'] as String? ?? 'pending',
       paymentStatus: json['paymentStatus'] as String? ?? 'pending',
+      paymentChannel: json['paymentChannel'] as String?,
       paymentMethod: json['paymentMethod'] as String?,
       paymentProvider: json['paymentProvider'] as String?,
       paymentCountry: json['paymentCountry'] as String?,

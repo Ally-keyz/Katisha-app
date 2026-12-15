@@ -107,6 +107,7 @@ class AppFr {
 
     // ── Ticket ─────────────────────────────────
     'download_ticket': 'Télécharger le billet',
+    'download_receipt': 'Télécharger le reçu',
     'share_ticket': 'Partager le billet',
 
     // ── Departure Management ───────────────────
@@ -288,8 +289,13 @@ class AppFr {
     'fare': 'Tarif',
     'payment_fee': 'Frais de paiement',
     'total': 'Total',
+    'amount_to_pay': 'Montant à payer',
     'pay_online': 'Payer en ligne',
     'pay_online_desc': 'Confirmation rapide · Des frais de paiement supplémentaires s\'appliquent',
+    'how_to_pay': 'Comment souhaitez-vous payer ?',
+    'pay_cash_at_station': 'Payer en especes a la gare',
+    'pay_cash_at_station_desc': 'Reservez maintenant et payez en especes a votre arrivee. Aucun paiement en ligne.',
+    'cash_at_station_confirmation': 'Votre place est reservee. Payez en especes a la gare avant le depart.',
     'your_name': 'VOTRE NOM',
     'payment_phone_label': 'NUMÉRO DE TÉLÉPHONE DE PAIEMENT',
     'account_auto_created': 'Votre compte sera créé automatiquement',

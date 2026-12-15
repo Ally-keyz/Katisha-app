@@ -104,6 +104,7 @@ class AppEn {
 
     // ── Ticket ─────────────────────────────────
     'download_ticket': 'Download Ticket',
+    'download_receipt': 'Download Receipt',
     'share_ticket': 'Share Ticket',
 
     // ── Departure Management ───────────────────
@@ -279,8 +280,13 @@ class AppEn {
     'fare': 'Fare',
     'payment_fee': 'Payment Fee',
     'total': 'Total',
+    'amount_to_pay': 'Amount to pay',
     'pay_online': 'Pay Online',
     'pay_online_desc': 'Fast confirmation · Additional payment fee applies',
+    'how_to_pay': 'How would you like to pay?',
+    'pay_cash_at_station': 'Pay cash at the bus station',
+    'pay_cash_at_station_desc': 'Reserve now and pay in cash when you arrive. No online payment needed.',
+    'cash_at_station_confirmation': 'Your seat is reserved. Pay in cash at the bus station before departure.',
     'your_name': 'YOUR NAME',
     'payment_phone_label': 'PAYMENT PHONE NUMBER',
     'account_auto_created': 'Your account will be created automatically',

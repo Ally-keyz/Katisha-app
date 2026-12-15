@@ -171,11 +171,11 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
   // Step 3: Seats
   int _seatCount = 1;
 
-  // Step 4: Payment (online via PawaPay is the only option; 'mom' is the
-  // default mobile-money provider recorded on the booking, matching the web's
-  // PAYMENT_METHODS default)
+  // Step 4: Payment. Travellers choose between paying online (PawaPay) and
+  // paying in cash at the bus station on arrival.
   String _paymentMethod = 'mom';
-  String? _paymentChannel; // 'pawapay_online' (only option)
+  String? _paymentChannel; // 'pawapay_online' | 'cash_at_station'
+  String? _paymentOption; // 'online' | 'cash'
 
   // Country-aware payment options (pawaPay active configuration).
   PaymentOptions? _paymentOptions;
@@ -660,6 +660,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
       // Load the country-aware payment options as the payment step opens, so
       // the amounts are already shown in the traveller's currency.
       if (_currentStep == 4) {
+        _paymentOption = null;
         unawaited(_loadPaymentOptions());
       }
       // Auto-open the schedule pickers when the schedule step is reached,
@@ -757,6 +758,8 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
       _seatCount = 1;
 
       _paymentChannel = null;
+      _paymentOption = null;
+      _submitError = null;
 
       _phoneController.clear();
       _guestNameController.clear();
@@ -788,11 +791,15 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
   // ── Submit booking ──
 
   Future<void> _submitBooking() async {
-    final channel = _paymentChannel ?? 'pawapay_online';
+    final isCash = _paymentOption == 'cash';
+    final channel = isCash ? 'cash_at_station' : (_paymentChannel ?? 'pawapay_online');
+    if (isCash) _paymentChannel = channel;
     final digits = _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
     if (digits.length < 9) {
       setState(() {
-        _submitError = 'Please enter a valid payment phone number';
+        _submitError = isCash
+            ? 'Please enter a valid contact phone number'
+            : 'Please enter a valid payment phone number';
       });
       return;
     }
@@ -819,7 +826,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
       'travelTime': _selectedTime,
       'seats': _seatCount,
       'paymentChannel': channel,
-      'paymentMethod': _paymentMethod,
+      'paymentMethod': isCash ? 'cash' : _paymentMethod,
       'phone': _normalizePhone(_phoneController.text),
       'paymentCountry': _paymentCountry?.code,
       'paymentCurrency': _paymentCurrency,
@@ -938,7 +945,32 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
         // A booking is only truly paid (and the user's ticket ready) once
         // `paymentStatus` is 'paid'. A `status` of 'confirmed' only means the
         // booking was *accepted*, not that the payment went through.
-        if (paymentStatus == 'paid') {
+        if (channel == 'cash_at_station' && status == 'confirmed') {
+          // Cash bookings stay unpaid in the ledger; the passenger settles at
+          // the bus station, so skip the online-payment waiting screen.
+          ref.read(soundServiceProvider).vibrate();
+          _scheduleDepartureAlerts(bookingId);
+          ref
+              .read(localNotificationStoreProvider)
+              .add(
+                title: 'Booking Confirmed - Pay at Station',
+                message:
+                    'Your booking ${refCode.isEmpty ? 'was' : refCode} is reserved. Pay in cash at the bus station.',
+                type: 'booking',
+                entityId: bookingId,
+              );
+          setState(() {
+            _isSubmitting = false;
+            _bookingConfirmed = true;
+            _confirmedReferenceCode = refCode;
+            _confirmedTicketImage = ticketImg;
+          });
+          _confirmAnimController.forward();
+          _postConfirmTimer?.cancel();
+          _postConfirmTimer = Timer(const Duration(seconds: 3), () {
+            if (mounted) context.go('/my-bookings');
+          });
+        } else if (paymentStatus == 'paid') {
           ref.read(soundServiceProvider).vibrate();
           _scheduleDepartureAlerts(bookingId);
           ref
@@ -3604,14 +3636,31 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
 
   int _quoteTotal(int fareTotal) => _quote(fareTotal)?.totalPrice ?? 0;
 
+  /// Cash-at-station total: the MTN online quote plus the 1,000 RWF
+  /// reservation-risk fee, matching the server's cash pricing.
+  int _cashTotal(int fareTotal) {
+    if (fareTotal <= 0) return 0;
+    final quote = ticketQuote(
+      ticketPrice: fareTotal,
+      depositMno: 'MTN',
+      payoutMno: 'MTN',
+      seats: _seatCount,
+    );
+    return quote.totalPrice + cashReservationFee;
+  }
+
   Widget _buildPaymentStep() {
     final l10n = AppLocalizations.of(context);
     final effectivePrice =
         _selectedRoute?.effectivePrice ?? _selectedRoute?.price ?? 0;
     final fareTotal = effectivePrice * _seatCount;
     final onlineTotal = _quoteTotal(fareTotal);
+    final cashTotal = _cashTotal(fareTotal);
+    final selectedTotal = _paymentOption == 'cash' ? cashTotal : onlineTotal;
     final currency = _paymentCurrency;
-    final localTotal = _localAmount(onlineTotal);
+    final localTotal = _localAmount(selectedTotal);
+    final localOnlineTotal = _localAmount(onlineTotal);
+    final localCashTotal = _localAmount(cashTotal);
 
     return Column(
       key: const ValueKey('step-payment'),
@@ -3673,7 +3722,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    '≈ ${_formatAmount(onlineTotal)} RWF',
+                    '≈ ${_formatAmount(selectedTotal)} RWF',
                     style: AppTypography.bodySmall.copyWith(
                       color: AppColors.textMuted,
                     ),
@@ -3713,7 +3762,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
               if (currency != 'RWF') ...[
                 _buildSummaryRow(
                   '${l10n.translate('total')} (RWF)',
-                  '${_formatAmount(onlineTotal)} RWF',
+                  '${_formatAmount(selectedTotal)} RWF',
                 ),
                 const SizedBox(height: AppSpacing.xs),
               ],
@@ -3725,7 +3774,100 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
             ],
           ),
         ),
+        const SizedBox(height: AppSpacing.lg),
+        _buildLabel(l10n.translate('how_to_pay')),
+        const SizedBox(height: AppSpacing.sm),
+        _buildPaymentOptionTile(
+          icon: Icons.credit_card_outlined,
+          title: l10n.translate('pay_online'),
+          subtitle: l10n.translate('pay_online_desc'),
+          amount: '${_formatAmount(localOnlineTotal)} $currency',
+          selected: _paymentOption == 'online',
+          onTap: () {
+            ref.read(soundServiceProvider).vibrate();
+            setState(() => _paymentOption = 'online');
+          },
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        _buildPaymentOptionTile(
+          icon: Icons.payments_outlined,
+          title: l10n.translate('pay_cash_at_station'),
+          subtitle: l10n.translate('pay_cash_at_station_desc'),
+          amount: '${_formatAmount(localCashTotal)} $currency',
+          selected: _paymentOption == 'cash',
+          onTap: () {
+            ref.read(soundServiceProvider).vibrate();
+            setState(() => _paymentOption = 'cash');
+            _openCashPaymentModal();
+          },
+        ),
+        if (_submitError != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            _submitError!,
+            style: AppTypography.bodySmall.copyWith(color: AppColors.error),
+          ),
+        ],
       ],
+    );
+  }
+
+  Widget _buildPaymentOptionTile({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    String? amount,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+          border: Border.all(
+            color: selected ? AppColors.primary : AppColors.border,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: AppColors.primary, size: 22),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: AppTypography.titleSmall),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: AppTypography.bodySmall.copyWith(
+                      color: AppColors.textSub,
+                    ),
+                  ),
+                  if (amount != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      amount,
+                      style: AppTypography.labelLarge.copyWith(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Icon(
+              selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+              color: selected ? AppColors.primary : AppColors.textMuted,
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -3757,6 +3899,19 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
     if (!mounted) return;
     setState(() {});
     _showModal(_buildOnlinePaymentModal());
+  }
+
+  // Opens the cash-at-station contact modal. Guests enter their name + phone;
+  // logged-in travellers only confirm their phone number, mirroring the online
+  // payment modal.
+  void _openCashPaymentModal() {
+    setState(() {
+      _paymentChannel = 'cash_at_station';
+      _submitError = null;
+    });
+    _prefillLoggedInName();
+    setState(() {});
+    _showModal(_buildCashPaymentModal());
   }
 
   // Fetches and caches the logged-in user's name from the server profile and
@@ -3805,6 +3960,54 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
       context: context,
       transitionDuration: _sheetAnimDuration,
       builder: (_) => child,
+    );
+  }
+
+  Widget _buildModalAmountSummary({
+    required String localAmount,
+    required String currency,
+    required int rwfAmount,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceVariant,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              l10n.translate('amount_to_pay'),
+              style: AppTypography.bodySmall.copyWith(
+                color: AppColors.textSub,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '$localAmount $currency',
+                style: AppTypography.titleMedium.copyWith(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              if (currency != 'RWF')
+                Text(
+                  '≈ ${_formatAmount(rwfAmount)} RWF',
+                  style: AppTypography.labelSmall.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -3887,6 +4090,12 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                const SizedBox(height: AppSpacing.lg),
+                _buildModalAmountSummary(
+                  localAmount: _formatAmount(localTotal),
+                  currency: currency,
+                  rwfAmount: onlineTotal,
+                ),
                 const SizedBox(height: AppSpacing.lg),
                 if (step == 0) ...[
                   _buildLabel('Country'),
@@ -4054,6 +4263,132 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                   ),
                   const SizedBox(height: AppSpacing.md),
                 ],
+                const SizedBox(height: AppSpacing.md),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildCashPaymentModal() {
+    final l10n = AppLocalizations.of(context);
+    final prefix = (_paymentCountry?.prefix.isNotEmpty ?? false)
+        ? _paymentCountry!.prefix
+        : '250';
+    final effectivePrice =
+        _selectedRoute?.effectivePrice ?? _selectedRoute?.price ?? 0;
+    final fareTotal = effectivePrice * _seatCount;
+    final cashTotal = _cashTotal(fareTotal);
+    final currency = _paymentCurrency;
+    final localCashTotal = _localAmount(cashTotal);
+
+    String nameError = '';
+    String phoneError = '';
+
+    return StatefulBuilder(
+      builder: (context, setModalState) {
+        return KatishaModal(
+          title: l10n.translate('pay_cash_at_station'),
+          closeLabel: l10n.translate('close'),
+          bodyScrollable: false,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: AppSpacing.lg),
+                _buildModalAmountSummary(
+                  localAmount: _formatAmount(localCashTotal),
+                  currency: currency,
+                  rwfAmount: cashTotal,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                if (!_isLoggedIn) ...[
+                  _buildLabel(l10n.translate('your_name')),
+                  const SizedBox(height: AppSpacing.sm),
+                  TextFormField(
+                    controller: _guestNameController,
+                    style: AppTypography.bodyLarge,
+                    decoration: _paymentInputDecoration(
+                      hint: l10n.translate('name_hint'),
+                      prefixIcon: const Icon(Icons.person_outline, size: 20),
+                      errorText: nameError,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                ],
+                _buildLabel(l10n.translate('phone')),
+                const SizedBox(height: AppSpacing.sm),
+                TextFormField(
+                  controller: _phoneController,
+                  keyboardType: TextInputType.phone,
+                  maxLength: 15,
+                  style: AppTypography.bodyLarge,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: _paymentInputDecoration(
+                    prefixText: '+$prefix ',
+                    prefixStyle: AppTypography.bodyLarge.copyWith(
+                      color: AppColors.textSub,
+                    ),
+                    prefixIcon: const Icon(Icons.phone_outlined, size: 20),
+                    errorText: phoneError,
+                    counterText: '',
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  l10n.translate('cash_at_station_confirmation'),
+                  style: AppTypography.bodySmall.copyWith(
+                    color: AppColors.textSub,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                ClothButton(
+                  onPressed: _isSubmitting
+                      ? null
+                      : () {
+                          final nameOk =
+                              _isLoggedIn ||
+                              _guestNameController.text.trim().isNotEmpty;
+                          final digits = _phoneController.text.replaceAll(
+                            RegExp(r'[^0-9]'),
+                            '',
+                          );
+                          setModalState(() {
+                            nameError = nameOk
+                                ? ''
+                                : l10n.translate('please_enter_name');
+                            phoneError = digits.length >= 9
+                                ? ''
+                                : l10n.translate('phone_required');
+                          });
+                          if (nameOk && digits.length >= 9) {
+                            ref.read(soundServiceProvider).vibrate();
+                            Navigator.of(context).pop();
+                            _submitBooking();
+                          }
+                        },
+                  color: AppColors.paymentAction,
+                  textureStyle: ClothTextureStyle.canvas,
+                  child: _isSubmitting
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.white,
+                          ),
+                        )
+                      : Text(
+                          l10n.translate('confirm'),
+                          style: AppTypography.titleMedium.copyWith(
+                            color: AppColors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                ),
                 const SizedBox(height: AppSpacing.md),
               ],
             ),
@@ -4466,7 +4801,18 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                   : _currentStep == 4
                   ? () {
                       ref.read(soundServiceProvider).vibrate();
-                      _openOnlinePaymentModal();
+                      if (_paymentOption == 'cash') {
+                        _openCashPaymentModal();
+                        return;
+                      }
+                      if (_paymentOption == 'online') {
+                        _openOnlinePaymentModal();
+                        return;
+                      }
+                      setState(() {
+                        _submitError =
+                            'Please choose how you would like to pay.';
+                      });
                     }
                   : _goNext,
               textureStyle: ClothTextureStyle.felt,
@@ -4485,7 +4831,9 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                       children: [
                         Text(
                           _currentStep == 4
-                              ? l10n.translate('pay_now')
+                              ? (_paymentOption == 'cash'
+                                  ? l10n.translate('confirm')
+                                  : l10n.translate('pay_now'))
                               : l10n.translate('continue_btn'),
                           style: AppTypography.buttonMedium,
                         ),
@@ -4580,6 +4928,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                     style: AppTypography.bodyMedium.copyWith(
                       color: AppColors.textSub,
                     ),
+                    textAlign: TextAlign.center,
                   ),
                   if (_confirmedReferenceCode != null) ...[
                     const SizedBox(height: AppSpacing.lg),
@@ -4604,7 +4953,8 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                       ),
                     ),
                   ],
-                  if (_confirmedTicketImage != null &&
+                  if (_paymentChannel != 'cash_at_station' &&
+                      _confirmedTicketImage != null &&
                       _confirmedTicketImage!.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xl),
                     ClipRRect(
