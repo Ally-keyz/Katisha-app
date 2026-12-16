@@ -11,11 +11,10 @@ import '../../core/theme/app_typography.dart';
 import '../../features/booking/data/booking_repository.dart';
 import '../models/travel_requirement_model.dart';
 
-/// Opens the all-nationalities travel requirements sheet for a destination.
+/// Opens the travel requirements sheet for a destination.
 Future<void> showTravelRequirementsSheet(
   BuildContext context, {
   required String destinationCode,
-  String? nationalityCode,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -23,9 +22,7 @@ Future<void> showTravelRequirementsSheet(
     useSafeArea: true,
     backgroundColor: Colors.transparent,
     barrierColor: Colors.black.withValues(alpha: 0.62),
-    builder: (_) => TravelRequirementsSheet(
-      destinationCode: destinationCode,
-    ),
+    builder: (_) => TravelRequirementsSheet(destinationCode: destinationCode),
   );
 }
 
@@ -40,6 +37,27 @@ class TravelRequirementsSheet extends ConsumerStatefulWidget {
   @override
   ConsumerState<TravelRequirementsSheet> createState() =>
       _TravelRequirementsSheetState();
+}
+
+class _ValueGroup {
+  final String value;
+  final List<String> labels;
+  const _ValueGroup(this.value, this.labels);
+}
+
+class _BadgeBucket {
+  final String key;
+  final String title;
+  final List<String> labels;
+  final Color foreground;
+  final Color background;
+  const _BadgeBucket({
+    required this.key,
+    required this.title,
+    required this.labels,
+    required this.foreground,
+    required this.background,
+  });
 }
 
 class _TravelRequirementsSheetState
@@ -139,26 +157,19 @@ class _TravelRequirementsSheetState
     );
   }
 
-  Color _visaColor(String visa) {
-    switch (visa) {
-      case 'No':
-        return const Color(0xFF15803D);
-      case 'Free':
-        return const Color(0xFF059669);
-      default:
-        return const Color(0xFFB45309);
+  List<_ValueGroup> _groupByRule(
+    List<TravelGroupRequirement> groups,
+    String Function(TravelRequirementRule) pick,
+  ) {
+    final map = <String, List<String>>{};
+    for (final g in groups) {
+      final value = pick(g.requirement).trim();
+      if (value.isEmpty) continue;
+      map.putIfAbsent(value, () => []).add(g.label);
     }
-  }
-
-  Color _visaBg(String visa) {
-    switch (visa) {
-      case 'No':
-        return const Color(0xFFDCFCE7);
-      case 'Free':
-        return const Color(0xFFD1FAE5);
-      default:
-        return const Color(0xFFFEF3C7);
-    }
+    return map.entries
+        .map((e) => _ValueGroup(e.key, e.value))
+        .toList(growable: false);
   }
 
   String _visaLabel(String visa, bool payOnArrival) {
@@ -228,7 +239,7 @@ class _TravelRequirementsSheetState
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      'TRAVEL REQUIREMENTS · ALL NATIONALITIES',
+                      'TRAVEL REQUIREMENTS',
                       style: AppTypography.labelSmall.copyWith(
                         color: AppColors.primary,
                         fontWeight: FontWeight.w700,
@@ -250,7 +261,7 @@ class _TravelRequirementsSheetState
                 if (data != null) ...[
                   const SizedBox(height: 4),
                   Text(
-                    'Requirements by nationality group · Rules reviewed ${data.lastReviewedAt}',
+                    'Applies to all travellers · Rules reviewed ${data.lastReviewedAt}',
                     style: AppTypography.bodySmall.copyWith(
                       color: AppColors.textSub,
                       height: 1.35,
@@ -325,7 +336,68 @@ class _TravelRequirementsSheetState
         ),
       );
     }
+
     final data = _data!;
+    final groups = data.groups;
+    final passportRows = _groupByRule(groups, (r) => r.passport);
+    final howRows = _groupByRule(groups, (r) => r.howToGet);
+    final amountRows = _groupByRule(groups, (r) => r.amount);
+    final noteRows = _groupByRule(groups, (r) => r.notes);
+
+    List<String> labelsWhere(bool Function(TravelRequirementRule) test) =>
+        groups
+            .where((g) => test(g.requirement))
+            .map((g) => g.label)
+            .toList(growable: false);
+
+    final visaBuckets = <_BadgeBucket>[
+      _BadgeBucket(
+        key: 'no',
+        title: 'No visa required',
+        labels: labelsWhere((r) => r.visaNeeded == 'No'),
+        foreground: const Color(0xFF15803D),
+        background: const Color(0xFFDCFCE7),
+      ),
+      _BadgeBucket(
+        key: 'free',
+        title: 'Free visa / free entry',
+        labels: labelsWhere((r) => r.visaNeeded == 'Free'),
+        foreground: const Color(0xFF059669),
+        background: const Color(0xFFD1FAE5),
+      ),
+      _BadgeBucket(
+        key: 'arrival',
+        title: 'Visa required — pay on arrival',
+        labels: labelsWhere((r) => r.visaNeeded == 'Yes' && r.payOnArrival),
+        foreground: const Color(0xFFB45309),
+        background: const Color(0xFFFEF3C7),
+      ),
+      _BadgeBucket(
+        key: 'before',
+        title: 'Visa required — apply before travel',
+        labels: labelsWhere((r) => r.visaNeeded == 'Yes' && !r.payOnArrival),
+        foreground: const Color(0xFFB45309),
+        background: const Color(0xFFFEF3C7),
+      ),
+    ].where((b) => b.labels.isNotEmpty).toList(growable: false);
+
+    final yfBuckets = <_BadgeBucket>[
+      _BadgeBucket(
+        key: 'required',
+        title: 'Required',
+        labels: labelsWhere((r) => r.yellowFever == 'Required'),
+        foreground: const Color(0xFFB91C1C),
+        background: const Color(0xFFFEE2E2),
+      ),
+      _BadgeBucket(
+        key: 'recommended',
+        title: 'Recommended',
+        labels: labelsWhere((r) => r.yellowFever == 'Recommended'),
+        foreground: const Color(0xFF1D4ED8),
+        background: const Color(0xFFDBEAFE),
+      ),
+    ].where((b) => b.labels.isNotEmpty).toList(growable: false);
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
       shrinkWrap: true,
@@ -337,9 +409,9 @@ class _TravelRequirementsSheetState
               color: const Color(0xFFFEF3C7),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Row(
+            child: const Row(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
+              children: [
                 Icon(
                   Icons.warning_amber_rounded,
                   size: 17,
@@ -348,7 +420,7 @@ class _TravelRequirementsSheetState
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Rules marked [VERIFY] had conflicting or incomplete sources. Confirm on the official website before you travel.',
+                    'Some details are marked [VERIFY] because sources conflicted or rules may change. Confirm on the official website before you travel.',
                     style: TextStyle(
                       fontSize: 12.5,
                       height: 1.4,
@@ -361,15 +433,295 @@ class _TravelRequirementsSheetState
           ),
           const SizedBox(height: 12),
         ],
-        ...data.groups.map(_buildGroupCard),
+        _simpleCard(
+          number: 1,
+          title: 'Passport',
+          children: passportRows
+              .map(
+                (row) => _valueRow(
+                  row,
+                  showAppliesTo: passportRows.length > 1,
+                ),
+              )
+              .toList(growable: false),
+        ),
+        _simpleCard(
+          number: 2,
+          title: 'Visa needed?',
+          children: visaBuckets
+              .map(
+                (bucket) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _badge(bucket),
+                      const SizedBox(height: 3),
+                      _appliesTo(bucket.labels),
+                      if (bucket.key == 'arrival') ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          'You can pay for the visa when you arrive — check the amount below.',
+                          style: AppTypography.bodySmall.copyWith(
+                            color: AppColors.textSub,
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              )
+              .toList(growable: false),
+        ),
+        _simpleCard(
+          number: 3,
+          title: 'How to get it',
+          children: howRows
+              .map(
+                (row) => _valueRow(row, showAppliesTo: howRows.length > 1),
+              )
+              .toList(growable: false),
+        ),
+        _simpleCard(
+          number: 4,
+          title: 'Amount (USD unless stated)',
+          children: amountRows
+              .map(
+                (row) => _valueRow(row, showAppliesTo: amountRows.length > 1),
+              )
+              .toList(growable: false),
+        ),
+        _simpleCard(
+          number: 5,
+          title: 'Yellow fever certificate',
+          children: yfBuckets
+              .map(
+                (bucket) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _badge(bucket),
+                      const SizedBox(height: 3),
+                      _appliesTo(bucket.labels),
+                    ],
+                  ),
+                ),
+              )
+              .toList(growable: false),
+        ),
+        if (noteRows.isNotEmpty) ...[
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'NOTES',
+                  style: AppTypography.labelSmall.copyWith(
+                    color: AppColors.textSub,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                ...noteRows.map(
+                  (row) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          row.value,
+                          style: AppTypography.bodySmall.copyWith(
+                            color: AppColors.textSub,
+                            height: 1.4,
+                          ),
+                        ),
+                        if (noteRows.length > 1) _appliesTo(row.labels),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         if (data.exceptions.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          _buildExceptionsCard(data.exceptions),
-          const SizedBox(height: 10),
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 1),
+                      child: Icon(
+                        Icons.verified_user_outlined,
+                        size: 16,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Specific nationality exceptions',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.text,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'These rules apply to specific nationalities instead of the rules above.',
+                            style: AppTypography.bodySmall.copyWith(
+                              color: AppColors.textSub,
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                ...data.exceptions.map(
+                  (ex) => Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.white,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                ex.nationalityNames,
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.text,
+                                ),
+                              ),
+                            ),
+                            if (ex.requirement.verify)
+                              const Text(
+                                'VERIFY',
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFFB45309),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Visa: ${_visaLabel(ex.requirement.visaNeeded, ex.requirement.payOnArrival)}',
+                          style: AppTypography.bodySmall.copyWith(
+                            fontWeight: FontWeight.w600,
+                            height: 1.4,
+                          ),
+                        ),
+                        Text(
+                          'How to get it: ${ex.requirement.howToGet}',
+                          style: AppTypography.bodySmall.copyWith(height: 1.4),
+                        ),
+                        Text(
+                          'Amount: ${ex.requirement.amount}',
+                          style: AppTypography.bodySmall.copyWith(height: 1.4),
+                        ),
+                        Text(
+                          'Yellow fever: ${ex.requirement.yellowFever}',
+                          style: AppTypography.bodySmall.copyWith(height: 1.4),
+                        ),
+                        if (ex.requirement.notes.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            ex.requirement.notes,
+                            style: AppTypography.bodySmall.copyWith(
+                              color: AppColors.textSub,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
         if (data.alsoCarry.isNotEmpty) ...[
-          _buildAlsoCarryCard(data.alsoCarry),
-          const SizedBox(height: 10),
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'ALSO CARRY',
+                  style: AppTypography.labelSmall.copyWith(
+                    color: AppColors.textSub,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ...data.alsoCarry.map(
+                  (item) => Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.only(top: 2),
+                          child: Icon(
+                            Icons.check_rounded,
+                            size: 15,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            item,
+                            style: AppTypography.bodySmall.copyWith(height: 1.35),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
         if (data.yellowFeverAdvice.isNotEmpty) ...[
           Padding(
@@ -472,7 +824,11 @@ class _TravelRequirementsSheetState
     );
   }
 
-  Widget _buildGroupCard(TravelGroupRequirement group) {
+  Widget _simpleCard({
+    required int number,
+    required String title,
+    required List<Widget> children,
+  }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
@@ -484,381 +840,106 @@ class _TravelRequirementsSheetState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      group.label,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.text,
-                        height: 1.25,
-                      ),
-                    ),
-                    if (group.description.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        group.description,
-                        style: AppTypography.bodySmall.copyWith(
-                          color: AppColors.textSub,
-                          height: 1.35,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              if (group.requirement.verify)
-                Container(
-                  margin: const EdgeInsets.only(left: 8),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFEF3C7),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Text(
-                    'VERIFY',
-                    style: TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFFB45309),
-                      letterSpacing: 0.4,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          _buildRuleRows(group.requirement),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildExceptionsCard(List<TravelExceptionRequirement> exceptions) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Padding(
-                padding: EdgeInsets.only(top: 1),
-                child: Icon(
-                  Icons.verified_user_outlined,
-                  size: 16,
+              Container(
+                width: 24,
+                height: 24,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
                   color: AppColors.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  '$number',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.white,
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Nationality-specific exceptions',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.text,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'These apply to specific nationalities instead of the group rules above.',
-                      style: AppTypography.bodySmall.copyWith(
-                        color: AppColors.textSub,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
+              const SizedBox(width: 9),
+              Text(
+                title.toUpperCase(),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.6,
+                  color: AppColors.text,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 10),
-          ...exceptions.map(
-            (ex) => Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.white,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          ex.nationalityNames,
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.text,
-                          ),
-                        ),
-                      ),
-                      if (ex.requirement.verify)
-                        const Text(
-                          'VERIFY',
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFFB45309),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  _buildRuleRows(ex.requirement),
-                ],
-              ),
-            ),
-          ),
+          ...children,
         ],
       ),
     );
   }
 
-  Widget _buildAlsoCarryCard(List<String> items) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-      ),
+  Widget _valueRow(_ValueGroup row, {required bool showAppliesTo}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'ALSO CARRY',
-            style: AppTypography.labelSmall.copyWith(
-              color: AppColors.textSub,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.8,
+            row.value,
+            style: AppTypography.bodySmall.copyWith(
+              fontWeight: FontWeight.w600,
+              height: 1.4,
+              color: AppColors.text,
             ),
           ),
-          const SizedBox(height: 8),
-          ...items.map(
-            (item) => Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.only(top: 2),
-                    child: Icon(
-                      Icons.check_rounded,
-                      size: 15,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: Text(
-                      item,
-                      style: AppTypography.bodySmall.copyWith(height: 1.35),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+          if (showAppliesTo) _appliesTo(row.labels),
         ],
       ),
     );
   }
 
-  Widget _buildRuleRows(TravelRequirementRule rule) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _ruleRow(
-          number: 1,
-          label: 'Passport',
-          child: Text(
-            rule.passport,
-            style: AppTypography.bodySmall.copyWith(
-              fontWeight: FontWeight.w600,
-              height: 1.4,
-              color: AppColors.text,
-            ),
-          ),
-        ),
-        _ruleRow(
-          number: 2,
-          label: 'Visa needed?',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: _visaBg(rule.visaNeeded),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (rule.visaNeeded == 'No')
-                      Padding(
-                        padding: const EdgeInsets.only(right: 4),
-                        child: Icon(
-                          Icons.check_rounded,
-                          size: 14,
-                          color: _visaColor(rule.visaNeeded),
-                        ),
-                      ),
-                    Text(
-                      _visaLabel(rule.visaNeeded, rule.payOnArrival),
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: _visaColor(rule.visaNeeded),
-                      ),
-                    ),
-                  ],
-                ),
+  Widget _badge(_BadgeBucket bucket) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bucket.background,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (bucket.key == 'no')
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Icon(
+                Icons.check_rounded,
+                size: 14,
+                color: bucket.foreground,
               ),
-              if (rule.visaNeeded == 'Yes' && rule.payOnArrival) ...[
-                const SizedBox(height: 5),
-                Text(
-                  'You can pay for the visa when you arrive — check the amount and conditions below.',
-                  style: AppTypography.bodySmall.copyWith(
-                    color: AppColors.textSub,
-                    height: 1.35,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        _ruleRow(
-          number: 3,
-          label: 'How to get it',
-          child: Text(
-            rule.howToGet,
-            style: AppTypography.bodySmall.copyWith(
-              fontWeight: FontWeight.w600,
-              height: 1.4,
-              color: AppColors.text,
             ),
-          ),
-        ),
-        _ruleRow(
-          number: 4,
-          label: 'Amount (USD unless stated)',
-          child: Text(
-            rule.amount,
-            style: AppTypography.bodySmall.copyWith(
-              fontWeight: FontWeight.w600,
-              height: 1.4,
-              color: AppColors.text,
-            ),
-          ),
-        ),
-        _ruleRow(
-          number: 5,
-          label: 'Yellow fever certificate',
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: rule.yellowFever == 'Required'
-                  ? const Color(0xFFFEE2E2)
-                  : const Color(0xFFDBEAFE),
-              borderRadius: BorderRadius.circular(20),
-            ),
+          Flexible(
             child: Text(
-              rule.yellowFever == 'Required' ? 'Required' : 'Recommended',
+              bucket.title,
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
-                color: rule.yellowFever == 'Required'
-                    ? const Color(0xFFB91C1C)
-                    : const Color(0xFF1D4ED8),
+                color: bucket.foreground,
               ),
             ),
           ),
-        ),
-        if (rule.notes.isNotEmpty) ...[
-          const SizedBox(height: 2),
-          Text(
-            rule.notes,
-            style: AppTypography.bodySmall.copyWith(
-              color: AppColors.textSub,
-              height: 1.4,
-            ),
-          ),
         ],
-      ],
+      ),
     );
   }
 
-  Widget _ruleRow({
-    required int number,
-    required String label,
-    required Widget child,
-  }) {
+  Widget _appliesTo(List<String> labels) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 9),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 21,
-            height: 21,
-            margin: const EdgeInsets.only(top: 1),
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: AppColors.primary,
-              shape: BoxShape.circle,
-            ),
-            child: Text(
-              '$number',
-              style: const TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                color: AppColors.white,
-              ),
-            ),
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label.toUpperCase(),
-                  style: AppTypography.labelSmall.copyWith(
-                    color: AppColors.textSub,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.6,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                child,
-              ],
-            ),
-          ),
-        ],
+      padding: const EdgeInsets.only(top: 2),
+      child: Text(
+        'Applies to: ${labels.join(' · ')}',
+        style: AppTypography.bodySmall.copyWith(
+          color: AppColors.textSub,
+          height: 1.35,
+        ),
       ),
     );
   }
