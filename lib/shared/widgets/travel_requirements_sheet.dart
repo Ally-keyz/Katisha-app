@@ -188,7 +188,7 @@ class _TravelRequirementsSheetState
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
-    final maxHeight = media.size.height * 0.9;
+    final maxHeight = media.size.height * 0.85;
 
     return Container(
       constraints: BoxConstraints(maxHeight: maxHeight),
