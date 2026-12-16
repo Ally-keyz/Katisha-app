@@ -43,7 +43,6 @@ class _TicketViewScreenState extends ConsumerState<TicketViewScreen> {
   String? _proofUrl;
   String? _receiptUrl;
   String? _localImagePath;
-  bool _downloadingReceipt = false;
 
   /// The remote URL the cached [localImagePath] was downloaded from. Lets the
   /// screen tell the old system ticket from the agent's issued-ticket photo.
@@ -810,83 +809,15 @@ class _TicketViewScreenState extends ConsumerState<TicketViewScreen> {
   Widget _buildReceiptCard() {
     final url = resolveMediaUrl(_receiptUrl);
     if (url == null) return const SizedBox.shrink();
-    final l10n = AppLocalizations.of(context);
 
-    return Column(
-      children: [
-        _buildMediaCard(
-          icon: Icons.receipt_long_rounded,
-          accent: AppColors.primary,
-          title: 'Booking receipt',
-          subtitle: 'System-generated proof of payment for this booking',
-          url: url,
-          onTap: () => _showImageDialog(url, 'Booking receipt'),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: _downloadingReceipt ? null : _downloadReceipt,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.white,
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-              ),
-              textStyle: AppTypography.labelLarge.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            icon: _downloadingReceipt
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.white,
-                    ),
-                  )
-                : const Icon(Icons.download_rounded, size: 18),
-            label: Text(l10n.translate('download_receipt')),
-          ),
-        ),
-      ],
+    return _buildMediaCard(
+      icon: Icons.receipt_long_rounded,
+      accent: AppColors.primary,
+      title: 'Booking receipt',
+      subtitle: 'System-generated proof of payment for this booking',
+      url: url,
+      onTap: () => _showImageDialog(url, 'Booking receipt'),
     );
-  }
-
-  /// Downloads the booking receipt and then returns to My Trips.
-  Future<void> _downloadReceipt() async {
-    final raw = _receiptUrl;
-    if (raw == null || raw.isEmpty || _downloadingReceipt) return;
-    setState(() => _downloadingReceipt = true);
-    try {
-      final api = ref.read(apiClientProvider);
-      final response = await api.downloadBytes(resolveMediaUrl(raw) ?? raw);
-      final bytes = response.data;
-      if (bytes == null || bytes.isEmpty) {
-        throw Exception('Empty receipt response');
-      }
-      final reference = (_ticketData?['referenceCode'] ?? widget.bookingId)
-          .toString();
-      await ref
-          .read(fileServiceProvider)
-          .saveAndShare(
-            bytes: Uint8List.fromList(bytes),
-            fileName: 'receipt-$reference.png',
-            mimeType: 'image/png',
-            subject: 'Katisha receipt',
-          );
-      if (!mounted) return;
-      setState(() => _downloadingReceipt = false);
-      context.go('/my-bookings');
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _downloadingReceipt = false);
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(content: Text('Could not download the receipt.')),
-      );
-    }
   }
 
   /// The `/uploads` route requires a bearer token (or a dashboard referer),

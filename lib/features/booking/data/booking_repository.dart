@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dartz/dartz.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -8,6 +10,7 @@ import '../../../shared/models/booking_model.dart';
 import '../../../shared/models/booking_response.dart';
 import '../../../shared/models/payment_options_model.dart';
 import '../../../shared/models/route_model.dart';
+import '../../../shared/models/travel_requirement_model.dart';
 
 class BookingRepository {
   final ApiClient _apiClient;
@@ -85,6 +88,75 @@ class BookingRepository {
       final response = await _apiClient.post('/bookings/guest', data: data);
       final result = response.data as Map<String, dynamic>;
       return Right(result);
+    } on DioException catch (e) {
+      return Left(ApiClient.mapDioError(e));
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  /// Nationality options (with flags and groups) for the booking wizard.
+  Future<Either<Failure, List<NationalityOption>>> getTravelOptions() async {
+    try {
+      final response = await _apiClient.get('/travel-requirements/options');
+      final data = response.data;
+      final raw = data is Map<String, dynamic>
+          ? (data['nationalities'] as List<dynamic>? ?? const [])
+          : const <dynamic>[];
+      final list = raw
+          .whereType<Map>()
+          .map((e) => NationalityOption.fromJson(
+                Map<String, dynamic>.from(e),
+              ))
+          .toList();
+      return Right(list);
+    } on DioException catch (e) {
+      return Left(ApiClient.mapDioError(e));
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  /// Travel requirements for a nationality (ISO2) travelling to a destination
+  /// country (ISO2).
+  Future<Either<Failure, TravelRequirementsResult>> getTravelRequirements({
+    required String nationality,
+    required String destination,
+  }) async {
+    try {
+      final response = await _apiClient.get(
+        '/travel-requirements/lookup',
+        queryParameters: {'nationality': nationality, 'destination': destination},
+      );
+      final data = response.data;
+      if (data is! Map) {
+        return Left(ServerFailure('Could not load travel requirements'));
+      }
+      return Right(
+        TravelRequirementsResult.fromJson(Map<String, dynamic>.from(data)),
+      );
+    } on DioException catch (e) {
+      return Left(ApiClient.mapDioError(e));
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  /// Downloads the printable travel-requirements PDF.
+  Future<Either<Failure, Uint8List>> downloadTravelRequirements({
+    required String nationality,
+    required String destination,
+  }) async {
+    try {
+      final response = await _apiClient.downloadBytes(
+        '/travel-requirements/download',
+        queryParameters: {'nationality': nationality, 'destination': destination},
+      );
+      final data = response.data;
+      if (data == null || data.isEmpty) {
+        return Left(ServerFailure('Could not download the travel requirements'));
+      }
+      return Right(Uint8List.fromList(data));
     } on DioException catch (e) {
       return Left(ApiClient.mapDioError(e));
     } catch (e) {

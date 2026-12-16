@@ -283,24 +283,21 @@ class _RouteCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.white,
+        color: highlighted ? const Color(0xFFF3F4F6) : AppColors.white,
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-        border: highlighted
-            ? Border.all(color: AppColors.gold, width: 2)
-            : Border.all(color: AppColors.border),
-        boxShadow: [
-          if (highlighted)
-            BoxShadow(
-              color: AppColors.gold.withValues(alpha: 0.35),
-              blurRadius: 12,
-              spreadRadius: 1,
-            ),
-          BoxShadow(
-            color: AppColors.text.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: Border.all(
+          color: highlighted ? AppColors.primary : AppColors.border,
+          width: 1,
+        ),
+        boxShadow: highlighted
+            ? const []
+            : [
+                BoxShadow(
+                  color: AppColors.text.withValues(alpha: 0.04),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
@@ -317,13 +314,13 @@ class _RouteCard extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: highlighted
-                          ? AppColors.goldSoft
+                          ? AppColors.white
                           : AppColors.primaryLight,
                       borderRadius: BorderRadius.circular(
                         AppSpacing.radiusFull,
                       ),
                       border: highlighted
-                          ? Border.all(color: AppColors.gold)
+                          ? Border.all(color: AppColors.primary)
                           : null,
                     ),
                     child: Row(
@@ -333,7 +330,7 @@ class _RouteCard extends StatelessWidget {
                           const Icon(
                             Icons.workspace_premium_rounded,
                             size: 11,
-                            color: AppColors.goldDark,
+                            color: AppColors.primary,
                           ),
                           const SizedBox(width: 3),
                         ],
@@ -344,7 +341,7 @@ class _RouteCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: AppTypography.labelSmall.copyWith(
                               color: highlighted
-                                  ? AppColors.goldDark
+                                  ? AppColors.primary
                                   : AppColors.primary,
                               fontWeight: FontWeight.w600,
                             ),
@@ -520,7 +517,7 @@ class _RouteCard extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: AppTypography.labelSmall.copyWith(
-                            color: AppColors.goldDark,
+                            color: AppColors.primary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),

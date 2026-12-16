@@ -139,14 +139,22 @@ class _AgentBookingsScreenState extends ConsumerState<AgentBookingsScreen> {
   bool _hasProof(Booking booking) =>
       booking.ticketProofImage != null && booking.ticketProofImage!.isNotEmpty;
 
-  /// A booking needs the agent to act when it is paid but the physical ticket
-  /// proof has not been captured yet. Unpaid bookings are waiting on the
-  /// passenger and cancelled/rejected rows never reach this list.
-  bool _needsAttention(Booking booking) =>
-      booking.paymentStatus == 'paid' && !_hasProof(booking);
+  bool _isCashPending(Booking booking) =>
+      booking.status == 'confirmed' &&
+      booking.paymentStatus == 'pending' &&
+      (booking.paymentChannel == 'cash_at_station' ||
+          booking.paymentMethod == 'cash');
 
-  /// Whether a booking has been paid (only paid bookings are shown to the agent).
-  bool _isPaid(Booking booking) => booking.paymentStatus == 'paid';
+  /// A booking needs the agent to act when it is paid (or is a pay-on-arrival
+  /// booking awaiting cash collection) and the physical ticket proof has not
+  /// been captured yet.
+  bool _needsAttention(Booking booking) =>
+      (_isPaid(booking) || _isCashPending(booking)) && !_hasProof(booking);
+
+  /// Whether a booking is actionable for the agent: paid online or awaiting
+  /// cash payment on arrival.
+  bool _isPaid(Booking booking) =>
+      booking.paymentStatus == 'paid' || _isCashPending(booking);
 
   /// Whether the travel date has not yet passed (today or in the future).
   /// Bookings without a date are treated as upcoming.
@@ -339,6 +347,7 @@ class _AgentBookingsScreenState extends ConsumerState<AgentBookingsScreen> {
 
   Future<Booking?> _markSeen(Booking booking) async {
     if (_busy.contains(booking.id)) return null;
+    final isCashPayment = _isCashPending(booking);
     setState(() => _busy.add(booking.id));
     final result = await _repo.markSeen(booking.id);
     if (!mounted) return null;
@@ -353,7 +362,34 @@ class _AgentBookingsScreenState extends ConsumerState<AgentBookingsScreen> {
       },
       (updated) {
         _replaceBooking(updated);
-        _showSnack('Booking confirmed. Capture the ticket photo next.');
+        _showSnack(
+          isCashPayment
+              ? 'Payment confirmed. Capture the ticket photo next.'
+              : 'Booking confirmed. Capture the ticket photo next.',
+        );
+        return updated;
+      },
+    );
+  }
+
+  Future<Booking?> _rejectCashBooking(Booking booking) async {
+    if (_busy.contains(booking.id)) return null;
+    setState(() => _busy.add(booking.id));
+    final result = await _repo.reject(
+      booking.id,
+      reason: 'Payment not received at the station',
+    );
+    if (!mounted) return null;
+    setState(() => _busy.remove(booking.id));
+    return result.fold(
+      (failure) {
+        _showSnack(failure.message, isError: true);
+        _scheduleReload();
+        return null;
+      },
+      (updated) {
+        _replaceBooking(updated);
+        _showSnack('Booking rejected.');
         return updated;
       },
     );
@@ -1135,7 +1171,7 @@ class _AgentBookingsScreenState extends ConsumerState<AgentBookingsScreen> {
   Widget _buildBookingCard(Booking booking) {
     final style = _statusFor(
       ready: _hasProof(booking),
-      paid: booking.paymentStatus == 'paid',
+      paid: _isPaid(booking),
       seen: booking.agentSeen,
     );
     final date = booking.travelDate;
@@ -1335,6 +1371,7 @@ class _AgentBookingsScreenState extends ConsumerState<AgentBookingsScreen> {
         onUpdated: _replaceBooking,
         onMarkSeen: _markSeen,
         onMarkReady: _captureAndMarkReady,
+        onReject: _rejectCashBooking,
         onViewProof: _showProof,
         imageHeaders: _imageHeaders,
       ),
@@ -1459,6 +1496,7 @@ class _BookingDetailsSheet extends ConsumerStatefulWidget {
     required this.onUpdated,
     required this.onMarkSeen,
     required this.onMarkReady,
+    required this.onReject,
     required this.onViewProof,
     required this.imageHeaders,
   });
@@ -1467,6 +1505,7 @@ class _BookingDetailsSheet extends ConsumerStatefulWidget {
   final ValueChanged<Booking> onUpdated;
   final Future<Booking?> Function(Booking) onMarkSeen;
   final Future<Booking?> Function(Booking) onMarkReady;
+  final Future<Booking?> Function(Booking) onReject;
   final void Function(Booking) onViewProof;
   final Map<String, String>? imageHeaders;
 
@@ -1480,6 +1519,11 @@ class _BookingDetailsSheetState extends ConsumerState<_BookingDetailsSheet> {
   bool _busy = false;
 
   bool get _paid => _booking.paymentStatus == 'paid';
+  bool get _isCashPending =>
+      _booking.status == 'confirmed' &&
+      _booking.paymentStatus == 'pending' &&
+      (_booking.paymentChannel == 'cash_at_station' ||
+          _booking.paymentMethod == 'cash');
   bool get _ready =>
       _booking.ticketProofImage != null &&
       _booking.ticketProofImage!.isNotEmpty;
@@ -1499,6 +1543,38 @@ class _BookingDetailsSheetState extends ConsumerState<_BookingDetailsSheet> {
   }
 
   Future<void> _replaceOrRetake() => _run(widget.onMarkReady);
+
+  Future<void> _rejectBooking() async {
+    if (_busy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Reject booking?'),
+        content: Text(
+          'Reject booking ${_booking.referenceCode}? The passenger has not paid at the station.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: AppColors.white,
+            ),
+            child: const Text('Reject'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _run(widget.onReject);
+    if (mounted && _booking.status == 'rejected') {
+      Navigator.of(context).pop();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1567,7 +1643,7 @@ class _BookingDetailsSheetState extends ConsumerState<_BookingDetailsSheet> {
   Widget _buildHeader() {
     final status = _statusFor(
       ready: _ready,
-      paid: _paid,
+      paid: _paid || _isCashPending,
       seen: _booking.agentSeen,
     );
     final label = status.label;
@@ -2014,6 +2090,7 @@ class _BookingDetailsSheetState extends ConsumerState<_BookingDetailsSheet> {
       'mom' => 'MTN MoMo',
       'airtel' => 'Airtel Money',
       'mpesa' => 'M-Pesa',
+      'cash' => 'Payment on arrival',
       null || '' => null,
       _ => method,
     };
@@ -2182,6 +2259,38 @@ class _BookingDetailsSheetState extends ConsumerState<_BookingDetailsSheet> {
     }
 
     if (!_paid) {
+      if (_isCashPending) {
+        return Row(
+          children: [
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: () => _run(widget.onMarkSeen),
+                style: _primaryButtonStyle(),
+                icon: const Icon(Icons.payments_rounded, size: 18),
+                label: const Text('Confirm payment'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            OutlinedButton.icon(
+              onPressed: _rejectBooking,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.error,
+                side: BorderSide(color: AppColors.error.withValues(alpha: 0.5)),
+                minimumSize: const Size(0, 52),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(_kControlRadius),
+                ),
+                textStyle: AppTypography.buttonSmall.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              icon: const Icon(Icons.close_rounded, size: 18),
+              label: const Text('Reject'),
+            ),
+          ],
+        );
+      }
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(

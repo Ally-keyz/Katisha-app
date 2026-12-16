@@ -27,7 +27,10 @@ import '../../data/booking_repository.dart';
 import '../../../../shared/models/route_model.dart';
 import '../../../../shared/models/booking_model.dart';
 import '../../../../shared/models/payment_options_model.dart';
+import '../../../../shared/models/travel_requirement_model.dart';
 import '../../../../shared/utils/service_fee.dart';
+import '../../../../shared/widgets/travel_requirements_sheet.dart';
+import '../widgets/nationality_picker_sheet.dart';
 import '../../../../l10n/app_localizations.dart';
 
 /// Step titles, cached per language code. The header is rebuilt on every
@@ -46,6 +49,7 @@ List<String> _stepLabels(BuildContext context) {
     l10n.translate('step_agency'),
     l10n.translate('step_schedule'),
     l10n.translate('step_passengers'),
+    l10n.translate('step_nationality'),
     l10n.translate('step_payment'),
   ];
 }
@@ -171,7 +175,13 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
   // Step 3: Seats
   int _seatCount = 1;
 
-  // Step 4: Payment. Travellers choose between paying online (PawaPay) and
+  // Step 4: Nationality (quick step before payment, so we can show the
+  // travel documents required for the trip).
+  NationalityOption? _nationality;
+  List<NationalityOption> _nationalities = [];
+  bool _loadingNationalities = false;
+
+  // Step 5: Payment. Travellers choose between paying online (PawaPay) and
   // paying in cash at the bus station on arrival.
   String _paymentMethod = 'mom';
   String? _paymentChannel; // 'pawapay_online' | 'cash_at_station'
@@ -204,6 +214,8 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
   bool _paymentWaiting = false;
   String? _confirmedReferenceCode;
   String? _confirmedTicketImage;
+  String? _confirmedNationalityCode;
+  String? _confirmedDestinationCode;
   String? _paymentWaitingBookingId;
   String? _paymentWaitingReference;
   String? _paymentError;
@@ -274,6 +286,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
     // spends the route/date/seat steps loading it, so the payment modal opens
     // with the options already in memory instead of showing a spinner.
     unawaited(_loadPaymentOptions());
+    unawaited(_loadNationalities());
     // Highlights are preloaded during splash, so the destination sheet can
     // open immediately without making the rails below the form load late.
     _autoOpenDestinationPicker();
@@ -460,6 +473,9 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
         if (_seatCount < 1) return 'At least 1 seat is required';
         return null;
       case 4:
+        if (_nationality == null) return 'Please select your nationality';
+        return null;
+      case 5:
         if (_phoneController.text.replaceAll(RegExp(r'[^0-9]'), '').length < 9)
           return 'Please enter a valid phone number';
         return null;
@@ -651,7 +667,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
       return;
     }
 
-    if (_currentStep < 4) {
+    if (_currentStep < 5) {
       setState(() => _currentStep++);
       _progressAnimController
         ..reset()
@@ -659,9 +675,13 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
       _scrollToTop();
       // Load the country-aware payment options as the payment step opens, so
       // the amounts are already shown in the traveller's currency.
-      if (_currentStep == 4) {
+      if (_currentStep == 5) {
         _paymentOption = null;
         unawaited(_loadPaymentOptions());
+      }
+      // Warm the nationality list as the nationality step opens.
+      if (_currentStep == 4) {
+        unawaited(_loadNationalities());
       }
       // Auto-open the schedule pickers when the schedule step is reached,
       // mirroring how the destination picker auto-opens.
@@ -756,6 +776,9 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
       _selectedTime = null;
 
       _seatCount = 1;
+      _nationality = null;
+      _confirmedNationalityCode = null;
+      _confirmedDestinationCode = null;
 
       _paymentChannel = null;
       _paymentOption = null;
@@ -825,6 +848,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
       'travelDate': _selectedDate.toIso8601String().substring(0, 10),
       'travelTime': _selectedTime,
       'seats': _seatCount,
+      'nationalityCode': _nationality?.code,
       'paymentChannel': channel,
       'paymentMethod': isCash ? 'cash' : _paymentMethod,
       'phone': _normalizePhone(_phoneController.text),
@@ -937,6 +961,11 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
         final rejectionReason =
             bookingObj['rejectionReason'] as String? ??
             bookingData['rejectionReason'] as String?;
+        final confirmedNationalityCode =
+            bookingObj['nationalityCode'] as String? ?? _nationality?.code;
+        final confirmedDestinationCode =
+            bookingObj['destinationCountryCode'] as String? ??
+            _destinationCountryCodeFromRoute();
 
         // Persist the booking locally right away so it is always available
         // offline once purchased (internet is guaranteed at this moment).
@@ -964,6 +993,8 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
             _bookingConfirmed = true;
             _confirmedReferenceCode = refCode;
             _confirmedTicketImage = ticketImg;
+            _confirmedNationalityCode = confirmedNationalityCode;
+            _confirmedDestinationCode = confirmedDestinationCode;
           });
           _confirmAnimController.forward();
           _postConfirmTimer?.cancel();
@@ -987,6 +1018,8 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
             _bookingConfirmed = true;
             _confirmedReferenceCode = refCode;
             _confirmedTicketImage = ticketImg;
+            _confirmedNationalityCode = confirmedNationalityCode;
+            _confirmedDestinationCode = confirmedDestinationCode;
           });
           _confirmAnimController.forward();
           _postConfirmTimer?.cancel();
@@ -1843,7 +1876,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
   // ── Progress bar ──
 
   Widget _buildProgressBar() {
-    final progress = (_currentStep + 1) / 5;
+    final progress = (_currentStep + 1) / 6;
     return AnimatedBuilder(
       animation: _progressAnimController,
       builder: (context, _) {
@@ -1886,7 +1919,8 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
         1 => _buildAgencyStep(),
         2 => _buildScheduleStep(),
         3 => _buildSeatsStep(),
-        4 => _buildPaymentStep(),
+        4 => _buildNationalityStep(),
+        5 => _buildPaymentStep(),
         _ => const SizedBox.shrink(),
       },
     );
@@ -2485,20 +2519,11 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
           color: isSelected
               ? AppColors.primaryLight
               : highlighted
-              ? AppColors.goldSoft.withValues(alpha: 0.4)
+              ? const Color(0xFFF3F4F6)
               : null,
           borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-          border: highlighted
-              ? Border.all(color: AppColors.gold, width: 2)
-              : null,
-          boxShadow: highlighted
-              ? [
-                  BoxShadow(
-                    color: AppColors.gold.withValues(alpha: 0.35),
-                    blurRadius: 10,
-                    spreadRadius: 1,
-                  ),
-                ]
+          border: highlighted || isSelected
+              ? Border.all(color: AppColors.primary, width: 1)
               : null,
         ),
         child: Row(
@@ -2557,7 +2582,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                           child: Icon(
                             Icons.workspace_premium_rounded,
                             size: 14,
-                            color: AppColors.goldDark,
+                            color: AppColors.primary,
                           ),
                         ),
                       ],
@@ -2644,7 +2669,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.labelSmall.copyWith(
-                        color: AppColors.goldDark,
+                        color: AppColors.primary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -3649,6 +3674,251 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
     return quote.totalPrice + cashReservationFee;
   }
 
+  // ── Step 4: Nationality ──────────────────────────────────────────────────
+
+  Future<void> _loadNationalities() async {
+    if (_loadingNationalities || _nationalities.isNotEmpty) return;
+    if (mounted) {
+      setState(() => _loadingNationalities = true);
+    }
+    final result = await _repo.getTravelOptions();
+    if (!mounted) return;
+    result.fold(
+      (_) => setState(() => _loadingNationalities = false),
+      (list) => setState(() {
+        _loadingNationalities = false;
+        _nationalities = list;
+      }),
+    );
+  }
+
+  String? _destinationCountryCodeFromRoute() {
+    const map = {
+      'rwanda': 'RW',
+      'uganda': 'UG',
+      'kenya': 'KE',
+      'tanzania': 'TZ',
+      'dr congo': 'CD',
+      'drc': 'CD',
+      'democratic republic of congo': 'CD',
+      'zambia': 'ZM',
+      'malawi': 'MW',
+      'zimbabwe': 'ZW',
+      'mozambique': 'MZ',
+      'south africa': 'ZA',
+    };
+    final route = _selectedRoute;
+    if (route != null) {
+      for (final country in route.countries.reversed) {
+        final code = map[country.trim().toLowerCase()];
+        if (code != null) return code;
+      }
+    }
+    return null;
+  }
+
+  String _destinationCountryLabel() {
+    final route = _selectedRoute;
+    if (route != null && route.countries.isNotEmpty) {
+      return route.countries.last;
+    }
+    return _destination ?? '';
+  }
+
+  Future<void> _openNationalityPicker() async {
+    if (_nationalities.isEmpty && !_loadingNationalities) {
+      unawaited(_loadNationalities());
+    }
+    final picked = await showModalBottomSheet<NationalityOption>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.55),
+      builder: (_) => NationalityPickerSheet(
+        initialOptions: _nationalities,
+        selected: _nationality,
+      ),
+    );
+    if (picked != null && mounted) {
+      ref.read(soundServiceProvider).vibrate();
+      setState(() {
+        _nationality = picked;
+        _submitError = null;
+      });
+    }
+  }
+
+  Widget _buildNationalityStep() {
+    final l10n = AppLocalizations.of(context);
+    final selected = _nationality;
+    final destinationLabel = _destinationCountryLabel();
+    final destinationText =
+        '${_destination ?? ''}${destinationLabel.isNotEmpty && destinationLabel != _destination ? ' ($destinationLabel)' : ''}';
+
+    return Column(
+      key: const ValueKey('step-nationality'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: AppSpacing.lg),
+        Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: AppColors.primaryLight,
+                borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
+              ),
+              child: const Icon(
+                Icons.public_rounded,
+                color: AppColors.primary,
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Text(
+                l10n.translate('nationality_title'),
+                style: AppTypography.headlineLarge,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          l10n.translate('nationality_desc'),
+          style: AppTypography.bodyMedium.copyWith(
+            color: AppColors.textSub,
+            height: 1.45,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryLight,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.location_on_outlined,
+                  color: AppColors.primary,
+                  size: 21,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Where are you travelling to?',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSub,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      destinationText,
+                      style: AppTypography.titleMedium.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.text,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Text(
+          l10n.translate('nationality_question').toUpperCase(),
+          style: AppTypography.labelSmall.copyWith(
+            color: AppColors.textSub,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.1,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: _openNationalityPicker,
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              constraints: const BoxConstraints(minHeight: 60),
+              decoration: BoxDecoration(
+                color: AppColors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.primary, width: 1.5),
+              ),
+              child: Row(
+                children: [
+                  Text(
+                    selected?.flag ?? '🌍',
+                    style: const TextStyle(fontSize: 27, height: 1.2),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      selected?.name ?? l10n.translate('nationality_picker_placeholder'),
+                      style: AppTypography.bodyLarge.copyWith(
+                        fontWeight: selected != null ? FontWeight.w700 : FontWeight.w500,
+                        color: selected != null ? AppColors.text : AppColors.textMuted,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Icon(
+                    Icons.expand_more_rounded,
+                    color: AppColors.textSub,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(top: 1),
+              child: Icon(
+                Icons.lock_outline_rounded,
+                size: 14,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                l10n.translate('nationality_privacy_note'),
+                style: AppTypography.bodySmall.copyWith(
+                  color: AppColors.textSub,
+                  height: 1.4,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   Widget _buildPaymentStep() {
     final l10n = AppLocalizations.of(context);
     final effectivePrice =
@@ -3656,9 +3926,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
     final fareTotal = effectivePrice * _seatCount;
     final onlineTotal = _quoteTotal(fareTotal);
     final cashTotal = _cashTotal(fareTotal);
-    final selectedTotal = _paymentOption == 'cash' ? cashTotal : onlineTotal;
     final currency = _paymentCurrency;
-    final localTotal = _localAmount(selectedTotal);
     final localOnlineTotal = _localAmount(onlineTotal);
     final localCashTotal = _localAmount(cashTotal);
 
@@ -3689,92 +3957,8 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.xxl),
-
-        // Amount display
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: BoxDecoration(
-            color: AppColors.white,
-            borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(
-            children: [
-              Text(
-                '${_formatAmount(localTotal)} $currency',
-                style: AppTypography.headlineLarge.copyWith(
-                  color: AppColors.primary,
-                  fontSize: 32,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                '$_seatCount ${_seatCount == 1 ? 'seat' : 'seats'}  •  ${_selectedRoute?.origin ?? ''} → ${_selectedRoute?.destination ?? ''}',
-                style: AppTypography.bodySmall.copyWith(
-                  color: AppColors.textSub,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              if (currency != 'RWF')
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    '≈ ${_formatAmount(selectedTotal)} RWF',
-                    style: AppTypography.bodySmall.copyWith(
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                ),
-              if (_paymentCountry != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    '${_paymentCountry!.flagEmoji}  ${_paymentCountry!.name}',
-                    style: AppTypography.labelSmall.copyWith(
-                      color: AppColors.textSub,
-                    ),
-                  ),
-                ),
-              if (_loadingPaymentOptions)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    'Checking payment options…',
-                    style: AppTypography.labelSmall.copyWith(
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                ),
-              if (_paymentOptionsError != null && !_loadingPaymentOptions)
-                TextButton(
-                  onPressed: _loadPaymentOptions,
-                  child: Text(
-                    'Payment options unavailable — retry',
-                    style: AppTypography.labelSmall.copyWith(
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ),
-              const Divider(height: AppSpacing.xl),
-              if (currency != 'RWF') ...[
-                _buildSummaryRow(
-                  '${l10n.translate('total')} (RWF)',
-                  '${_formatAmount(selectedTotal)} RWF',
-                ),
-                const SizedBox(height: AppSpacing.xs),
-              ],
-              _buildSummaryRow(
-                l10n.translate('total'),
-                '${_formatAmount(localTotal)} $currency',
-                isBold: true,
-              ),
-            ],
-          ),
-        ),
         const SizedBox(height: AppSpacing.lg),
+
         _buildLabel(l10n.translate('how_to_pay')),
         const SizedBox(height: AppSpacing.sm),
         _buildPaymentOptionTile(
@@ -3786,6 +3970,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
           onTap: () {
             ref.read(soundServiceProvider).vibrate();
             setState(() => _paymentOption = 'online');
+            _openOnlinePaymentModal();
           },
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -4798,7 +4983,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
             child: ClothButton(
               onPressed: _isSubmitting
                   ? null
-                  : _currentStep == 4
+                  : _currentStep == 5
                   ? () {
                       ref.read(soundServiceProvider).vibrate();
                       if (_paymentOption == 'cash') {
@@ -4830,7 +5015,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          _currentStep == 4
+                          _currentStep == 5
                               ? (_paymentOption == 'cash'
                                   ? l10n.translate('confirm')
                                   : l10n.translate('pay_now'))
@@ -4894,11 +5079,13 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
         ),
         child: SafeArea(
           child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
                   ScaleTransition(
                     scale: _confirmScale,
                     child: Container(
@@ -4953,6 +5140,43 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                       ),
                     ),
                   ],
+                  if (_confirmedNationalityCode != null &&
+                      _confirmedDestinationCode != null) ...[
+                    const SizedBox(height: AppSpacing.lg),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        _postConfirmTimer?.cancel();
+                        await showTravelRequirementsSheet(
+                          context,
+                          nationalityCode: _confirmedNationalityCode!,
+                          destinationCode: _confirmedDestinationCode!,
+                        );
+                        if (mounted) context.go('/my-bookings');
+                      },
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        side: BorderSide(
+                          color: AppColors.primary.withValues(alpha: 0.5),
+                          width: 1.4,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 12,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      icon: const Icon(Icons.description_outlined, size: 18),
+                      label: Text(
+                        l10n.translate('view_travel_requirements'),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
                   if (_paymentChannel != 'cash_at_station' &&
                       _confirmedTicketImage != null &&
                       _confirmedTicketImage!.isNotEmpty) ...[
@@ -4982,6 +5206,7 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                     ),
                   ],
                 ],
+              ),
               ),
             ),
           ),
@@ -5308,28 +5533,6 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
             fontWeight: FontWeight.w700,
             letterSpacing: 0.12,
           ),
-    );
-  }
-
-  Widget _buildSummaryRow(String label, String value, {bool isBold = false}) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: AppTypography.bodySmall.copyWith(
-            color: AppColors.textSub,
-            fontWeight: isBold ? FontWeight.w700 : FontWeight.w400,
-          ),
-        ),
-        Text(
-          value,
-          style: AppTypography.bodySmall.copyWith(
-            color: isBold ? AppColors.primary : AppColors.text,
-            fontWeight: isBold ? FontWeight.w700 : FontWeight.w400,
-          ),
-        ),
-      ],
     );
   }
 

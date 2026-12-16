@@ -18,6 +18,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/katisha_app_bar.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/models/booking_model.dart';
+import '../../../../shared/widgets/travel_requirements_sheet.dart';
 import '../../data/my_bookings_repository.dart';
 
 final _myBookingsRepoProvider = Provider<MyBookingsRepository>((ref) {
@@ -455,10 +456,7 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen> {
                           );
                         }
                         final booking = _bookings[index];
-                        return _BookingCard(
-                          booking: booking,
-                          onTap: () => context.push('/ticket/${booking.id}'),
-                        );
+                        return _BookingCard(booking: booking);
                       },
                     ),
                   ),
@@ -587,9 +585,8 @@ final _cardDateFormat = DateFormat('EEE, d MMM yyyy');
 
 class _BookingCard extends StatelessWidget {
   final Booking booking;
-  final VoidCallback? onTap;
 
-  const _BookingCard({required this.booking, this.onTap});
+  const _BookingCard({required this.booking});
 
   void _showTicketModal(BuildContext context) {
     Navigator.of(context).push(
@@ -628,6 +625,10 @@ class _BookingCard extends StatelessWidget {
         ? _cardDateFormat.format(booking.travelDate!)
         : 'â€”';
     final isIssued = booking.status == 'issued';
+    final isCashPending =
+        booking.paymentStatus == 'pending' &&
+        (booking.paymentChannel == 'cash_at_station' ||
+            booking.paymentMethod == 'cash');
     final status = booking.status;
 
     return Container(
@@ -641,7 +642,7 @@ class _BookingCard extends StatelessWidget {
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
-          onTap: onTap,
+          onTap: () => _showTicketModal(context),
           borderRadius: BorderRadius.circular(12),
           splashColor: AppColors.primary.withOpacity(0.04),
           highlightColor: AppColors.primary.withOpacity(0.02),
@@ -715,6 +716,30 @@ class _BookingCard extends StatelessWidget {
                   ],
                 ),
 
+                if (isCashPending) ...[
+                  const SizedBox(height: 8),
+                  const Row(
+                    children: [
+                      Icon(
+                        Icons.schedule_rounded,
+                        size: 14,
+                        color: Color(0xFFB45309),
+                      ),
+                      SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          'Waiting for payment on arrival',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFFB45309),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+
                 const SizedBox(height: 14),
 
                 // Divider
@@ -752,9 +777,7 @@ class _BookingCard extends StatelessWidget {
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
-                    onPressed: isIssued
-                        ? () => _showTicketModal(context)
-                        : () => context.push('/ticket/${booking.id}'),
+                    onPressed: () => _showTicketModal(context),
                     icon: Icon(
                       isIssued
                           ? Icons.qr_code_rounded
@@ -832,6 +855,10 @@ class _TicketModal extends ConsumerStatefulWidget {
 class _TicketModalState extends ConsumerState<_TicketModal> {
   String? _localImagePath;
 
+  bool get _isPayOnArrival =>
+      widget.booking.paymentChannel == 'cash_at_station' ||
+      widget.booking.paymentMethod == 'cash';
+
   @override
   void initState() {
     super.initState();
@@ -847,8 +874,11 @@ class _TicketModalState extends ConsumerState<_TicketModal> {
 
   Future<void> _resolveLocalImage() async {
     final store = ref.read(localTicketStoreProvider);
-    final proofUrl = widget.booking.ticketProofImage;
-    final primaryUrl = (proofUrl != null && proofUrl.isNotEmpty)
+    final isCash = _isPayOnArrival;
+    final proofUrl = isCash ? null : widget.booking.ticketProofImage;
+    final primaryUrl = isCash
+        ? widget.booking.receiptImage
+        : (proofUrl != null && proofUrl.isNotEmpty)
         ? proofUrl
         : widget.booking.ticketImage;
 
@@ -856,19 +886,20 @@ class _TicketModalState extends ConsumerState<_TicketModal> {
     final cachedUrl = await store.getTicketImageUrl(widget.booking.id);
     if (!mounted) return;
     // The cached file is only good while it matches the image the booking now
-    // points at (the agent's issued ticket replaces the system one).
+    // points at (the agent's issued ticket replaces the system one, and a cash
+    // receipt replaces a previously cached ticket).
     if (path != null && cachedUrl == primaryUrl) {
       setState(() => _localImagePath = path);
       return;
     }
 
     if (primaryUrl == null || primaryUrl.isEmpty) {
-      if (path != null) setState(() => _localImagePath = path);
+      if (path != null && !isCash) setState(() => _localImagePath = path);
       return;
     }
 
-    // Download the current ticket image into app-private storage so the modal
-    // works offline too.
+    // Download the current image into app-private storage so the modal works
+    // offline too.
     try {
       final api = ref.read(apiClientProvider);
       final response = await api.downloadBytes(
@@ -886,8 +917,9 @@ class _TicketModalState extends ConsumerState<_TicketModal> {
         }
       }
     } catch (_) {
-      // Fall back to whatever is already cached.
-      if (path != null && mounted) {
+      // Fall back to whatever is already cached (never an old ticket image for
+      // a pay-on-arrival receipt).
+      if (path != null && mounted && (!isCash || cachedUrl == primaryUrl)) {
         setState(() => _localImagePath = path);
       }
     }
@@ -963,17 +995,48 @@ class _TicketModalState extends ConsumerState<_TicketModal> {
   @override
   Widget build(BuildContext context) {
     final screenSize = MediaQuery.of(context).size;
+    final isPayOnArrival = _isPayOnArrival;
 
-    // Ticket dimensions: 88% width, flexible height up to 78%
-    final ticketWidth = screenSize.width * 0.88;
-    final ticketHeight = screenSize.height * 0.78;
+    final hasTravelRequirements =
+        (widget.booking.nationalityCode ?? '').isNotEmpty &&
+        (widget.booking.destinationCountryCode ?? '').isNotEmpty;
+
+    // Pay-on-arrival receipts are taller and text-dense, so give them nearly
+    // the full screen and allow pinch-to-zoom for readability. Leave room for
+    // the travel-requirements button when the booking carries nationality and
+    // destination country.
+    final ticketWidth = screenSize.width * (isPayOnArrival ? 0.96 : 0.88);
+    final ticketHeight = screenSize.height *
+        (isPayOnArrival
+            ? (hasTravelRequirements ? 0.78 : 0.9)
+            : (hasTravelRequirements ? 0.66 : 0.78));
+    final pixelWidth =
+        (ticketWidth * MediaQuery.of(context).devicePixelRatio).round();
 
     final localImagePath = _localImagePath;
     final hasLocalImage = localImagePath != null && localImagePath.isNotEmpty;
-    final proofUrl = widget.booking.ticketProofImage;
-    final ticketImage = (proofUrl != null && proofUrl.isNotEmpty)
+    final proofUrl = isPayOnArrival ? null : widget.booking.ticketProofImage;
+    final ticketImage = isPayOnArrival
+        ? widget.booking.receiptImage
+        : (proofUrl != null && proofUrl.isNotEmpty)
         ? proofUrl
         : widget.booking.ticketImage;
+    final imageWidget = hasLocalImage
+        ? Image.file(
+            File(localImagePath),
+            fit: BoxFit.fitWidth,
+            alignment: Alignment.topCenter,
+            cacheWidth: pixelWidth,
+            errorBuilder: (_, __, ___) => _buildModalImageLoad(),
+          )
+        : CachedNetworkImage(
+            imageUrl: resolveMediaUrl(ticketImage) ?? '',
+            fit: BoxFit.fitWidth,
+            alignment: Alignment.topCenter,
+            memCacheWidth: pixelWidth,
+            placeholder: (_, __) => _buildModalImageLoad(),
+            errorWidget: (_, __, ___) => _buildModalImageError(),
+          );
 
     return GestureDetector(
       onTap: () => Navigator.of(context).pop(),
@@ -1007,90 +1070,104 @@ class _TicketModalState extends ConsumerState<_TicketModal> {
                           ],
                         ),
                         clipBehavior: Clip.antiAlias,
-                        child: hasLocalImage
-                            ? Image.file(
-                                File(localImagePath),
-                                fit: BoxFit.fitWidth,
-                                alignment: Alignment.topCenter,
-                                cacheWidth:
-                                    (ticketWidth *
-                                            MediaQuery.of(
-                                              context,
-                                            ).devicePixelRatio)
-                                        .round(),
-                                errorBuilder: (_, __, ___) =>
-                                    _buildModalImageLoad(),
+                        child: isPayOnArrival
+                            ? InteractiveViewer(
+                                minScale: 1,
+                                maxScale: 4,
+                                child: imageWidget,
                               )
-                            : CachedNetworkImage(
-                                imageUrl: resolveMediaUrl(ticketImage) ?? '',
-                                fit: BoxFit.fitWidth,
-                                alignment: Alignment.topCenter,
-                                memCacheWidth:
-                                    (ticketWidth *
-                                            MediaQuery.of(
-                                              context,
-                                            ).devicePixelRatio)
-                                        .toInt(),
-                                placeholder: (_, __) => _buildModalImageLoad(),
-                                errorWidget: (_, __, ___) =>
-                                    _buildModalImageError(),
-                              ),
+                            : imageWidget,
                       ),
 
-                      const SizedBox(height: 16),
-
-                      // Instruction label with better visibility
-                      Container(
-                        width: ticketWidth,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 14,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.15),
-                              blurRadius: 16,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              width: 28,
-                              height: 28,
-                              decoration: BoxDecoration(
-                                color: AppColors.primaryLight,
-                                shape: BoxShape.circle,
+                      if (!isPayOnArrival) ...[
+                        const SizedBox(height: 16),
+                        // Instruction label with better visibility
+                        Container(
+                          width: ticketWidth,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 14,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.15),
+                                blurRadius: 16,
+                                offset: const Offset(0, 4),
                               ),
-                              child: const Icon(
-                                Icons.info_outline_rounded,
-                                size: 14,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Flexible(
-                              child: Text(
-                                AppLocalizations.of(
-                                  context,
-                                ).translate('show_ticket_officer'),
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: AppColors.text,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  height: 1.3,
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 28,
+                                height: 28,
+                                decoration: BoxDecoration(
+                                  color: AppColors.primaryLight,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.info_outline_rounded,
+                                  size: 14,
+                                  color: AppColors.primary,
                                 ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 10),
+                              Flexible(
+                                child: Text(
+                                  AppLocalizations.of(
+                                    context,
+                                  ).translate('show_ticket_officer'),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: AppColors.text,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.3,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
+                      ],
+                      if (hasTravelRequirements) ...[
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          width: ticketWidth,
+                          height: 46,
+                          child: OutlinedButton.icon(
+                            onPressed: () => showTravelRequirementsSheet(
+                              context,
+                              nationalityCode: widget.booking.nationalityCode!,
+                              destinationCode:
+                                  widget.booking.destinationCountryCode!,
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: AppColors.white,
+                              foregroundColor: AppColors.primary,
+                              side: BorderSide(
+                                color: AppColors.primary.withValues(alpha: 0.4),
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              textStyle: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            icon: const Icon(
+                              Icons.description_outlined,
+                              size: 18,
+                            ),
+                            label: const Text('View travel requirements'),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

@@ -146,7 +146,7 @@ class AgencyAmenityChips extends StatelessWidget {
   }
 }
 
-/// Small golden badge paired with the highlighted-agency border.
+/// Small badge paired with the highlighted-agency border.
 class AgencyHighlightBadge extends StatelessWidget {
   const AgencyHighlightBadge({super.key});
 
@@ -156,9 +156,9 @@ class AgencyHighlightBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: AppColors.goldSoft,
+        color: const Color(0xFFF3F4F6),
         borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-        border: Border.all(color: AppColors.gold),
+        border: Border.all(color: AppColors.primary),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -166,13 +166,13 @@ class AgencyHighlightBadge extends StatelessWidget {
           const Icon(
             Icons.workspace_premium_rounded,
             size: 11,
-            color: AppColors.goldDark,
+            color: AppColors.primary,
           ),
           const SizedBox(width: 3),
           Text(
             l10n.translate('agency_highlighted'),
             style: AppTypography.labelSmall.copyWith(
-              color: AppColors.goldDark,
+              color: AppColors.primary,
               fontWeight: FontWeight.w700,
             ),
           ),

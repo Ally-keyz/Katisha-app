@@ -111,6 +111,10 @@ class Booking {
   final String? paymentProvider;
   final String? paymentCountry;
   final String? paymentCurrency;
+  final String? nationalityCode;
+  final String? nationalityName;
+  final String? destinationCountryCode;
+  final String? destinationCountryName;
   final int? paymentAmount;
   final double? fxRate;
   final String? phone;
@@ -158,6 +162,10 @@ class Booking {
     this.paymentProvider,
     this.paymentCountry,
     this.paymentCurrency,
+    this.nationalityCode,
+    this.nationalityName,
+    this.destinationCountryCode,
+    this.destinationCountryName,
     this.paymentAmount,
     this.fxRate,
     this.phone,
@@ -216,6 +224,10 @@ class Booking {
       paymentProvider: json['paymentProvider'] as String?,
       paymentCountry: json['paymentCountry'] as String?,
       paymentCurrency: json['paymentCurrency'] as String?,
+      nationalityCode: json['nationalityCode'] as String?,
+      nationalityName: json['nationalityName'] as String?,
+      destinationCountryCode: json['destinationCountryCode'] as String?,
+      destinationCountryName: json['destinationCountryName'] as String?,
       paymentAmount: (json['paymentAmount'] as num?)?.toInt(),
       fxRate: (json['fxRate'] as num?)?.toDouble(),
       phone: json['phone'] as String?,
