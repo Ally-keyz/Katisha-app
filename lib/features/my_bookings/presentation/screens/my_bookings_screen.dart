@@ -998,7 +998,6 @@ class _TicketModalState extends ConsumerState<_TicketModal> {
     final isPayOnArrival = _isPayOnArrival;
 
     final hasTravelRequirements =
-        (widget.booking.nationalityCode ?? '').isNotEmpty &&
         (widget.booking.destinationCountryCode ?? '').isNotEmpty;
 
     // Pay-on-arrival receipts are taller and text-dense, so give them nearly
@@ -1142,7 +1141,6 @@ class _TicketModalState extends ConsumerState<_TicketModal> {
                           child: OutlinedButton.icon(
                             onPressed: () => showTravelRequirementsSheet(
                               context,
-                              nationalityCode: widget.booking.nationalityCode!,
                               destinationCode:
                                   widget.booking.destinationCountryCode!,
                             ),

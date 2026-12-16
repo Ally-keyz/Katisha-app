@@ -214,7 +214,6 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
   bool _paymentWaiting = false;
   String? _confirmedReferenceCode;
   String? _confirmedTicketImage;
-  String? _confirmedNationalityCode;
   String? _confirmedDestinationCode;
   String? _paymentWaitingBookingId;
   String? _paymentWaitingReference;
@@ -623,7 +622,9 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
   void _goBack() {
     _autoAdvanceTimer?.cancel();
     if (_currentStep > 0) {
-      setState(() => _currentStep--);
+      // The nationality ("Let's get to know you") step is hidden for now, so
+      // payment (5) goes straight back to seats (3).
+      setState(() => _currentStep = _currentStep == 5 ? 3 : _currentStep - 1);
       _progressAnimController
         ..reset()
         ..forward();
@@ -668,7 +669,10 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
     }
 
     if (_currentStep < 5) {
-      setState(() => _currentStep++);
+      setState(() {
+        // Skip the hidden nationality step (4): seats (3) -> payment (5).
+        _currentStep = _currentStep == 3 ? 5 : _currentStep + 1;
+      });
       _progressAnimController
         ..reset()
         ..forward();
@@ -678,10 +682,6 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
       if (_currentStep == 5) {
         _paymentOption = null;
         unawaited(_loadPaymentOptions());
-      }
-      // Warm the nationality list as the nationality step opens.
-      if (_currentStep == 4) {
-        unawaited(_loadNationalities());
       }
       // Auto-open the schedule pickers when the schedule step is reached,
       // mirroring how the destination picker auto-opens.
@@ -777,7 +777,6 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
 
       _seatCount = 1;
       _nationality = null;
-      _confirmedNationalityCode = null;
       _confirmedDestinationCode = null;
 
       _paymentChannel = null;
@@ -848,7 +847,6 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
       'travelDate': _selectedDate.toIso8601String().substring(0, 10),
       'travelTime': _selectedTime,
       'seats': _seatCount,
-      'nationalityCode': _nationality?.code,
       'paymentChannel': channel,
       'paymentMethod': isCash ? 'cash' : _paymentMethod,
       'phone': _normalizePhone(_phoneController.text),
@@ -961,8 +959,6 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
         final rejectionReason =
             bookingObj['rejectionReason'] as String? ??
             bookingData['rejectionReason'] as String?;
-        final confirmedNationalityCode =
-            bookingObj['nationalityCode'] as String? ?? _nationality?.code;
         final confirmedDestinationCode =
             bookingObj['destinationCountryCode'] as String? ??
             _destinationCountryCodeFromRoute();
@@ -993,7 +989,6 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
             _bookingConfirmed = true;
             _confirmedReferenceCode = refCode;
             _confirmedTicketImage = ticketImg;
-            _confirmedNationalityCode = confirmedNationalityCode;
             _confirmedDestinationCode = confirmedDestinationCode;
           });
           _confirmAnimController.forward();
@@ -1018,7 +1013,6 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
             _bookingConfirmed = true;
             _confirmedReferenceCode = refCode;
             _confirmedTicketImage = ticketImg;
-            _confirmedNationalityCode = confirmedNationalityCode;
             _confirmedDestinationCode = confirmedDestinationCode;
           });
           _confirmAnimController.forward();
@@ -1876,7 +1870,12 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
   // ── Progress bar ──
 
   Widget _buildProgressBar() {
-    final progress = (_currentStep + 1) / 6;
+    // Visible steps: route, agency, schedule, seats, payment. The nationality
+    // step (4) is hidden for now and skipped in navigation.
+    const visibleSteps = [0, 1, 2, 3, 5];
+    final visibleIndex = visibleSteps.indexOf(_currentStep);
+    final progress = ((visibleIndex < 0 ? 0 : visibleIndex) + 1) /
+        visibleSteps.length;
     return AnimatedBuilder(
       animation: _progressAnimController,
       builder: (context, _) {
@@ -5140,15 +5139,13 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen>
                       ),
                     ),
                   ],
-                  if (_confirmedNationalityCode != null &&
-                      _confirmedDestinationCode != null) ...[
+                  if (_confirmedDestinationCode != null) ...[
                     const SizedBox(height: AppSpacing.lg),
                     OutlinedButton.icon(
                       onPressed: () async {
                         _postConfirmTimer?.cancel();
                         await showTravelRequirementsSheet(
                           context,
-                          nationalityCode: _confirmedNationalityCode!,
                           destinationCode: _confirmedDestinationCode!,
                         );
                         if (mounted) context.go('/my-bookings');

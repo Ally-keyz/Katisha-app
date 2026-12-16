@@ -142,15 +142,44 @@ class BookingRepository {
     }
   }
 
-  /// Downloads the printable travel-requirements PDF.
+  /// All nationality-group travel requirements for a destination country.
+  Future<Either<Failure, DestinationTravelRequirements>>
+  getDestinationTravelRequirements(String destination) async {
+    try {
+      final response = await _apiClient.get(
+        '/travel-requirements/destination',
+        queryParameters: {'destination': destination},
+      );
+      final data = response.data;
+      if (data is! Map) {
+        return Left(ServerFailure('Could not load travel requirements'));
+      }
+      return Right(
+        DestinationTravelRequirements.fromJson(
+          Map<String, dynamic>.from(data),
+        ),
+      );
+    } on DioException catch (e) {
+      return Left(ApiClient.mapDioError(e));
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  /// Downloads the printable travel-requirements PDF. Without a nationality
+  /// the server returns the all-nationalities sheet for the destination.
   Future<Either<Failure, Uint8List>> downloadTravelRequirements({
-    required String nationality,
     required String destination,
+    String? nationality,
   }) async {
     try {
       final response = await _apiClient.downloadBytes(
         '/travel-requirements/download',
-        queryParameters: {'nationality': nationality, 'destination': destination},
+        queryParameters: {
+          'destination': destination,
+          if (nationality != null && nationality.isNotEmpty)
+            'nationality': nationality,
+        },
       );
       final data = response.data;
       if (data == null || data.isEmpty) {
