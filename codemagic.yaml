@@ -3,63 +3,18 @@
 # Once this file is on the branch connected to Codemagic, Codemagic detects it
 # automatically and uses it instead of the Workflow Editor configuration.
 #
-# Signing prerequisites in Codemagic (Team settings -> Code signing identities):
-#   Android: upload android/app/katisha-release.jks with reference name
-#            `katisha_release_keystore` (keystore password, alias `katisha`, key password).
-#   iOS:     upload the Apple Distribution certificate and the App Store
-#            provisioning profile for bundle id `rw.katisha.today`
-#            (the App ID must have Push Notifications enabled because
-#            Runner.entitlements contains `aps-environment`).
-#            Upload both with `app_store` distribution type and bundle id
-#            `rw.katisha.today` so Codemagic fetches them automatically.
+# Signing prerequisites in Codemagic (Team settings -> codemagic.yaml settings
+# -> Code signing identities):
+#   iOS: upload the Apple Distribution certificate and the App Store
+#        provisioning profile for bundle id `rw.katisha.today`
+#        (the App ID must have Push Notifications enabled because
+#        Runner.entitlements contains `aps-environment`).
+#        Upload both with `app_store` distribution type and bundle id
+#        `rw.katisha.today` so Codemagic fetches them automatically.
+#
+# This configuration is iOS-only. Android builds are intentionally disabled.
 
 workflows:
-  android-release:
-    name: Android Release
-    max_build_duration: 60
-    instance_type: mac_mini_m2
-    environment:
-      flutter: stable
-      java: 17
-      android_signing:
-        - katisha_release_keystore
-      vars:
-        PACKAGE_NAME: "rw.katisha.today"
-    triggering:
-      events:
-        - push
-        - pull_request
-      branch_patterns:
-        - pattern: main
-          include: true
-          source: true
-    scripts:
-      - name: Set up local.properties
-        script: |
-          echo "flutter.sdk=$HOME/programs/flutter" > "$CM_BUILD_DIR/android/local.properties"
-      - name: Set up release signing
-        script: |
-          cat > "$CM_BUILD_DIR/android/key.properties" <<EOF
-          storePassword=$CM_KEYSTORE_PASSWORD
-          keyPassword=$CM_KEY_PASSWORD
-          keyAlias=$CM_KEY_ALIAS
-          storeFile=$CM_KEYSTORE_PATH
-          EOF
-      - name: Get Flutter packages
-        script: |
-          flutter pub get
-      - name: Flutter analyze
-        script: |
-          flutter analyze
-        ignore_failure: true
-      - name: Build AAB with Flutter
-        script: |
-          flutter build appbundle --release
-    artifacts:
-      - build/**/outputs/**/*.aab
-      - build/**/outputs/**/mapping.txt
-      - flutter_drive.log
-
   ios-release:
     name: iOS Release
     max_build_duration: 90
